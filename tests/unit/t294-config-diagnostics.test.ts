@@ -6,6 +6,7 @@ import {
 import { afterEach, describe, expect, spyOn, test, setDefaultTimeout } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -21,6 +22,7 @@ import {
 import { homedir, platform, tmpdir } from "node:os";
 import { delimiter, join, posix, resolve } from "node:path";
 import { parse as parseToml } from "smol-toml";
+import { withCopyLaunchOptions } from "../harness/copy-launch.ts";
 import { cleanupTestProject, createOrchestrationTestProject, REPO_ROOT } from "../harness/fixtures.ts";
 import { appendAuditEntry } from "../../core/tools/aidlc-audit.ts";
 import { sha256Bytes } from "../../core/tools/aidlc-distribution.ts";
@@ -391,6 +393,24 @@ describe("t294 runtime diagnostics", () => {
     expect(absent.binaries.find((item) => item.name === "bun")?.status).toBe(
       "missing",
     );
+  });
+
+  // A skill only names commands for the agent, so what the projection runs on
+  // is read from its hooks, agents and settings.
+  test("a skill that names the installed command does not make a copy project need it", () => {
+    const project = temp("aidlc-t294-runtime-skill-");
+    cpSync(join(DIST, "claude"), project, { recursive: true });
+    const skill = join(project, ".claude", "skills", "aidlc-own", "SKILL.md");
+    mkdirSync(join(skill, ".."), { recursive: true });
+    writeFileSync(skill, "Run `aidlc engine status` to see where the work stands.\n");
+    const required = (): Record<string, boolean> => Object.fromEntries(
+      probeRuntime(project, ".claude", "claude", { includeHarnessCli: false, baselinePath: "", which: () => null })
+        .binaries.map((binary) => [binary.name, binary.required]),
+    );
+    expect(required()).toEqual({ bun: true, aidlc: false });
+    // The same words in an agent file are read.
+    writeFileSync(join(project, ".claude", "agents", "aidlc-own-agent.md"), readFileSync(skill));
+    expect(required()).toEqual({ bun: true, aidlc: true });
   });
 
   // The doctor row reported bun "interactive-only" while the project's hooks
@@ -1871,10 +1891,10 @@ describe("t294 trust diagnostics", () => {
     }
   });
 
-  // Doctor's one native trust row for a Kiro project, as the installed aidlc
-  // command reads it. The environment is set for the read alone, so a config
-  // run between two reads gets the test's own.
-  async function kiroNativeTrust(project: string, harness: "kiro-ide" | "kiro") {
+  // Doctor's checks for a Kiro project, as the installed aidlc command reads
+  // them. The environment is set for the read alone, so a config run between
+  // two reads gets the test's own.
+  async function kiroDoctorChecks(project: string, harness: "kiro-ide" | "kiro") {
     const machine = temp(`aidlc-t294-trust-kiro-${harness}-machine-`);
     const overrides = {
       AIDLC_HARNESS_DIR: ".kiro",
@@ -1890,10 +1910,7 @@ describe("t294 trust diagnostics", () => {
     const compiled = spyOn(runtimePaths, "isCompiledExecutable").mockReturnValue(true);
     try {
       Object.assign(process.env, overrides);
-      const report = await collectDoctorReport(project);
-      const rows = report.checks.filter((check) => check.label.startsWith("Native command trust"));
-      expect(rows).toHaveLength(1);
-      return rows[0];
+      return (await collectDoctorReport(project)).checks;
     } finally {
       compiled.mockRestore();
       for (const [key, value] of previous) {
@@ -1901,6 +1918,12 @@ describe("t294 trust diagnostics", () => {
         else process.env[key] = value;
       }
     }
+  }
+  // Doctor's one native trust row for a Kiro project.
+  async function kiroNativeTrust(project: string, harness: "kiro-ide" | "kiro") {
+    const rows = (await kiroDoctorChecks(project, harness)).filter((check) => check.label.startsWith("Native command trust"));
+    expect(rows).toHaveLength(1);
+    return rows[0];
   }
   const KIRO_TRUST_INCOMPLETE =
     "Native command trust is incomplete: 1 Bun-shaped entry, native hooks present, native permission/trust present";
@@ -1965,7 +1988,7 @@ describe("t294 trust diagnostics", () => {
       // and its session-start registration, which a switch to Kiro CLI keeps.
       cpSync(join(DIST, "plugins", "test-pro", "kiro-ide"), project, { recursive: true });
       const registration = join(project, ".kiro", "hooks", "aidlc-test-pro-compose.json");
-      expect(readFileSync(registration, "utf-8")).toContain("bun ./.kiro/aidlc-plugins/aidlc-test-pro/hooks/aidlc-plugin-compose.ts");
+      expect(readFileSync(registration, "utf-8")).toContain('(cd \\".kiro/aidlc-plugins/aidlc-test-pro\\" && bun ./hooks/aidlc-plugin-compose.ts');
       const dropped = await kiroNativeTrust(project, harness);
       expect(dropped.pass, dropped.label).toBe(true);
       writeFileSync(join(project, ".kiro", "hooks", "aidlc-left-over.kiro.hook"), LEFT_OVER_KIRO_HOOK);
@@ -2019,6 +2042,38 @@ describe("t294 trust diagnostics", () => {
       expect(regular.pass, regular.label).toBe(true);
     });
 
+    test(`${harness}: Kiro native trust reads a plugins folder that is a file as holding no plugin`, async () => {
+      const project = temp(`aidlc-t294-trust-kiro-plugins-file-${harness}-`);
+      cpSync(join(DIST_RELEASE, harness), project, { recursive: true });
+      cpSync(join(DIST, "plugins", "test-pro", "kiro-ide"), project, { recursive: true });
+      const plugins = join(project, ".kiro", "aidlc-plugins");
+      rmSync(plugins, { recursive: true });
+      writeFileSync(plugins, "");
+      const row = await kiroNativeTrust(project, harness);
+      expect(row.label).toBe(KIRO_TRUST_INCOMPLETE);
+    });
+
+    // A folder whose mode keeps its owner out; root reads it anyway.
+    test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(`${harness}: doctor says once that the plugins folder could not be read`, async () => {
+      const project = temp(`aidlc-t294-trust-kiro-plugins-unreadable-${harness}-`);
+      cpSync(join(DIST_RELEASE, harness), project, { recursive: true });
+      cpSync(join(DIST, "plugins", "test-pro", "kiro-ide"), project, { recursive: true });
+      const plugins = join(project, ".kiro", "aidlc-plugins");
+      chmodSync(plugins, 0o000);
+      try {
+        const checks = await kiroDoctorChecks(project, harness);
+        expect(checks.filter((check) => check.label.startsWith("Dropped plugins:")).map(({ pass, severity, label }) => ({ pass, severity, label }))).toEqual([{
+          pass: false,
+          severity: "warn",
+          label: "Dropped plugins: AI-DLC could not read .kiro/aidlc-plugins (EACCES), so it cannot tell a dropped plugin's hook files from ones a person added",
+        }]);
+      } finally {
+        chmodSync(plugins, 0o755);
+      }
+      const readable = await kiroDoctorChecks(project, harness);
+      expect(readable.filter((check) => check.label.startsWith("Dropped plugins:"))).toEqual([]);
+    });
+
     for (const earlier of EARLIER_KIRO_IDE_DROPS) {
       test(`${harness}: Kiro native trust passes with a plugin dropped from ${earlier.build}, a refresh keeps it so, and an edited registration or a leftover Bun entry still fails it`, async () => {
         const project = install(harness);
@@ -2046,6 +2101,143 @@ describe("t294 trust diagnostics", () => {
       });
     }
   }
+
+  // A read of a FIFO blocks the whole process, so the recogniser runs in a
+  // child that a hang gets killed in.
+  test.skipIf(process.platform === "win32")("the dropped-plugin reads skip a FIFO where a plugin's manifest or an earlier build's marker sits", () => {
+    const recognised = (project: string): unknown => {
+      const result = spawnSync(BUN, [
+        "-e",
+        `const { droppedPluginRegistrations } = await import(${
+          JSON.stringify(join(REPO_ROOT, "core", "tools", "aidlc-plugin-emit.ts"))
+        }); console.log(JSON.stringify(droppedPluginRegistrations(${JSON.stringify(project)}, ".kiro")));`,
+      ], { encoding: "utf-8", timeout: 60_000, killSignal: "SIGKILL" });
+      expect(result.signal, result.stderr).toBeNull();
+      expect(result.status, result.stderr).toBe(0);
+      return JSON.parse(result.stdout);
+    };
+    const fifo = (path: string): void => {
+      rmSync(path);
+      const made = spawnSync("mkfifo", [path], { encoding: "utf-8" });
+      expect(made.status, made.stderr).toBe(0);
+    };
+    const registration = [".kiro/hooks/aidlc-test-pro-compose.json"];
+
+    const dropped = temp("aidlc-t294-plugin-manifest-fifo-");
+    cpSync(join(DIST, "plugins", "test-pro", "kiro-ide"), dropped, { recursive: true });
+    expect(recognised(dropped)).toEqual(registration);
+    fifo(join(dropped, ".kiro", "aidlc-plugins", "aidlc-test-pro", ".aidlc-plugin", "plugin.json"));
+    expect(recognised(dropped)).toEqual([]);
+
+    const earliest = EARLIER_KIRO_IDE_DROPS.find(({ build }) => build === "2.11.0");
+    if (earliest === undefined) throw new Error("no 2.11.0 drop");
+    const rooted = temp("aidlc-t294-plugin-marker-fifo-");
+    const [, marker] = earliest.drop(rooted);
+    expect(recognised(rooted)).toEqual(registration);
+    fifo(marker);
+    expect(recognised(rooted)).toEqual([]);
+  });
+
+  // Doctor's native command trust rows for a project of any harness, as the
+  // installed aidlc command reads them. A project the copy channel set up runs
+  // AI-DLC on Bun by design, so it gets no such row; a native one keeps it.
+  const TRUST_HARNESS_DIRS = {
+    claude: ".claude",
+    codex: ".codex",
+    copilot: ".aidlc",
+    cursor: ".cursor",
+    kiro: ".kiro",
+    "kiro-ide": ".kiro",
+    opencode: ".aidlc",
+  } as const;
+  type TrustHarness = keyof typeof TRUST_HARNESS_DIRS;
+  async function trustRows(project: string, harness: TrustHarness) {
+    return await doctorRows(project, harness, "Native command trust");
+  }
+  async function doctorRows(project: string, harness: TrustHarness, prefix: string) {
+    const harnessDir = TRUST_HARNESS_DIRS[harness];
+    const machine = temp(`aidlc-t294-trust-rows-${harness}-machine-`);
+    const overrides = {
+      AIDLC_HARNESS_DIR: harnessDir,
+      AIDLC_HARNESS_NAME: harness,
+      AIDLC_RUNTIME_HARNESS_ROOT: join(project, harnessDir),
+      AIDLC_RUNTIME_ROOT: DIST_RELEASE,
+      AIDLC_INSTALL_ROOT: machine,
+      AIDLC_BIN_DIR: join(machine, "bin"),
+      AIDLC_OFFLINE: "1",
+      CODEX_HOME: machine,
+      ...hookPathEnv(),
+    };
+    const previous = new Map(Object.keys(overrides).map((key) => [key, process.env[key]]));
+    const compiled = spyOn(runtimePaths, "isCompiledExecutable").mockReturnValue(true);
+    try {
+      Object.assign(process.env, overrides);
+      const report = await collectDoctorReport(project);
+      return report.checks
+        .filter((check) => check.label.startsWith(prefix))
+        .map(({ pass, label }) => ({ pass, label }));
+    } finally {
+      compiled.mockRestore();
+      for (const [key, value] of previous) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+  const NATIVE_TRUST_READY =
+    "Native command trust: host hooks and permission entries select the installed `aidlc` command";
+
+  // Only Kiro projects hold dropped plugins, so a folder of that name another
+  // harness's project keeps unreadable says nothing about one.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)("claude: doctor says nothing of an unreadable aidlc-plugins folder", async () => {
+    const project = temp("aidlc-t294-plugins-unreadable-claude-");
+    cpSync(join(DIST_RELEASE, "claude"), project, { recursive: true });
+    const plugins = join(project, ".claude", "aidlc-plugins");
+    mkdirSync(plugins);
+    chmodSync(plugins, 0o000);
+    try {
+      expect(await doctorRows(project, "claude", "Dropped plugins:")).toEqual([]);
+    } finally {
+      chmodSync(plugins, 0o755);
+    }
+  });
+
+  for (const harness of Object.keys(TRUST_HARNESS_DIRS) as TrustHarness[]) {
+    test(`${harness}: the installed command's doctor shows no native command trust row for a project the copy channel set up`, async () => {
+      const project = temp(`aidlc-t294-trust-copy-${harness}-`);
+      cpSync(join(DIST, harness), project, { recursive: true });
+      expect(await trustRows(project, harness)).toEqual([]);
+    });
+
+    test(`${harness}: a native project keeps its native command trust row, passing word for word`, async () => {
+      const project = temp(`aidlc-t294-trust-native-${harness}-`);
+      cpSync(join(DIST_RELEASE, harness), project, { recursive: true });
+      expect(await trustRows(project, harness)).toEqual([{ pass: true, label: NATIVE_TRUST_READY }]);
+    });
+  }
+
+  // A dropped plugin's session-start registration runs through the installed
+  // command or Bun, whichever is there, so it says nothing of the project's.
+  for (const harness of ["kiro-ide", "kiro"] as const) {
+    test(`${harness}: the installed command's doctor shows no native command trust row for a project the copy channel set up with a plugin dropped in`, async () => {
+      const project = temp(`aidlc-t294-trust-copy-plugin-${harness}-`);
+      cpSync(join(DIST, harness), project, { recursive: true });
+      cpSync(join(DIST, "plugins", "test-pro", "kiro-ide"), project, { recursive: true });
+      expect(readFileSync(join(project, ".kiro", "hooks", "aidlc-test-pro-compose.json"), "utf-8"))
+        .toContain("aidlc engine plugin sync");
+      expect(await trustRows(project, harness)).toEqual([]);
+    });
+  }
+
+  test("a folder with no AI-DLC command keeps the failing native command trust row", async () => {
+    const project = temp("aidlc-t294-trust-no-command-");
+    mkdirSync(join(project, ".claude"), { recursive: true });
+    writeFileSync(join(project, ".claude", "settings.json"), "{}\n");
+    expect(await trustRows(project, "claude")).toEqual([{
+      pass: false,
+      label: "Native command trust is incomplete: 0 Bun-shaped entries, native hooks missing, native permission/trust missing",
+    }]);
+  });
 
   test("Codex detects complete and missing user trust without changing the seed", () => {
     const project = temp("aidlc-t294-trust-codex-");
@@ -2588,7 +2780,7 @@ describe("t294 trust diagnostics", () => {
       expect(repair).toContain("config --harness claude");
       expect(repair).not.toContain("--force");
       if (source === DIST) {
-        expect(repair).toContain("bun .claude/tools/aidlc.ts config --harness claude --from");
+        expect(repair).toContain(withCopyLaunchOptions("bun .claude/tools/aidlc.ts config --harness claude --from"));
       }
       expect(unwired.failed).toBeGreaterThan(pristine.failed);
       expect(unwired.status).toBe(1);

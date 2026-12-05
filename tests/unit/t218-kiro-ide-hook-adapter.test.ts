@@ -71,6 +71,7 @@ import {
   withPlanApprovalTags,
 } from "../../core/tools/aidlc-testing-posture.ts";
 import { readConductorSurface } from "../harness/conductor-skill.ts";
+import { withCopyLaunchOptions } from "../harness/copy-launch.ts";
 import {
   DEFAULT_INTENT_UUID,
   DEFAULT_RECORD_DIR,
@@ -160,7 +161,8 @@ function scratchProject(withState: boolean): string {
       seededStateFile(dir),
       readFileSync(join(REPO_ROOT, "tests", "fixtures", "state-brownfield-feature.md"), "utf-8"),
     );
-    writeFileSync(join(dir, "aidlc", ".aidlc-clone-id"), `${PINNED_CLONE_ID}\n`, "utf-8");
+    mkdirSync(join(dir, "aidlc", ".aidlc-engine"), { recursive: true });
+    writeFileSync(join(dir, "aidlc", ".aidlc-engine", "clone-id"), `${PINNED_CLONE_ID}\n`, "utf-8");
     const auditDir = seededAuditDir(dir);
     mkdirSync(auditDir, { recursive: true });
     writeFileSync(join(auditDir, pinnedShardName()), "# AI-DLC Audit Log\n");
@@ -437,10 +439,10 @@ function runIdeStdin(
 }
 
 const KIRO_GUARD_SWITCH_REFUSAL = "Guard settings cannot be lowered for the active piece of work in this Kiro IDE session because this version does not provide the submitted message. Update Kiro IDE or start a new piece of work from a scope whose default already uses the lower setting. You can still select strict or turn a fence on.";
-const KIRO_SUMMARY_WAY_OUT = "To turn summary confirmation off now, run `bun .kiro/tools/aidlc.ts config flags --bypass AIDLC_DISABLE_SUMMARY_CONFIRMATION --local --yes` in a terminal: it turns it off for all work in this project, including the work running now (run it again with `--clear-bypass` in place of `--bypass` to turn it back on). After you update Kiro IDE, you can instead type `/aidlc config set summary-confirmation off` yourself.";
+const KIRO_SUMMARY_WAY_OUT = `To turn summary confirmation off now, run \`${withCopyLaunchOptions("bun .kiro/tools/aidlc.ts config flags --bypass AIDLC_DISABLE_SUMMARY_CONFIRMATION --local --yes")}\` in a terminal: it turns it off for all work in this project, including the work running now (run it again with \`--clear-bypass\` in place of \`--bypass\` to turn it back on). After you update Kiro IDE, you can instead type \`/aidlc config set summary-confirmation off\` yourself.`;
 // This build keeps its plan picker even with plan approval off, so the way out
 // promises no skip: it names the update, and the switch for the check's refusals.
-const KIRO_PLAN_APPROVAL_WAY_OUT = "This Kiro IDE build still shows each plan here for you to approve; after you update Kiro IDE, you can type `/aidlc config set plan-approval off` to build plans without being asked. If the plan approval check refuses work wrongly meanwhile, run `bun .kiro/tools/aidlc.ts config flags --bypass AIDLC_DISABLE_PLAN_APPROVAL_GUARD --local --yes` in a terminal to turn that check off for all work in this project, including the work running now (run it again with `--clear-bypass` in place of `--bypass` to turn it back on).";
+const KIRO_PLAN_APPROVAL_WAY_OUT = `This Kiro IDE build still shows each plan here for you to approve; after you update Kiro IDE, you can type \`/aidlc config set plan-approval off\` to build plans without being asked. If the plan approval check refuses work wrongly meanwhile, run \`${withCopyLaunchOptions("bun .kiro/tools/aidlc.ts config flags --bypass AIDLC_DISABLE_PLAN_APPROVAL_GUARD --local --yes")}\` in a terminal to turn that check off for all work in this project, including the work running now (run it again with \`--clear-bypass\` in place of \`--bypass\` to turn it back on).`;
 const KIRO_PLAN_APPROVAL_SWITCH_REFUSAL = `Plan approval cannot be turned off for the active piece of work in this Kiro IDE session because this version does not provide the submitted message. ${KIRO_PLAN_APPROVAL_WAY_OUT}`;
 const KIRO_SUMMARY_SWITCH_REFUSAL = `Summary confirmation cannot be turned off for the active piece of work in this Kiro IDE session because this version does not provide the submitted message. ${KIRO_SUMMARY_WAY_OUT}`;
 const KIRO_PROMPT_CAPABILITY_NOTE = `Guard settings cannot be lowered, and summary confirmation and plan approval cannot be turned off, for the active piece of work in this Kiro IDE session because this version does not provide the submitted message. To use a lower guard setting, update Kiro IDE or start a new piece of work from a scope whose default already uses that setting. ${KIRO_SUMMARY_WAY_OUT} ${KIRO_PLAN_APPROVAL_WAY_OUT} You can still select strict or turn a fence on. An existing Change Control: relaxed|off line is renamed to Guard Policy without changing its value.`;
@@ -770,7 +772,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       expect(start.code).toBe(0);
       expect(
         readFileSync(
-          join(dir, "aidlc", ".aidlc-sessions", ".kiro-ide-current-session"),
+          join(dir, "aidlc", ".aidlc-engine", "sessions", ".kiro-ide-current-session"),
           "utf-8",
         ).trim(),
       ).toBe(sessionId);
@@ -778,7 +780,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       expect(originalUuid).toBeDefined();
       expect(
         readFileSync(
-          join(dir, "aidlc", ".aidlc-sessions", sessionId),
+          join(dir, "aidlc", ".aidlc-engine", "sessions", sessionId),
           "utf-8",
         ).trim(),
       ).toBe(originalUuid);
@@ -821,14 +823,14 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       }
       expect(
         readFileSync(
-          join(dir, "aidlc", ".aidlc-sessions", sessionId),
+          join(dir, "aidlc", ".aidlc-engine", "sessions", sessionId),
           "utf-8",
         ).trim(),
       ).toBe(createdUuid);
       const handoffPath = join(
         dir,
         "aidlc",
-        ".aidlc-sessions",
+        ".aidlc-engine", "sessions",
         `${sessionId}.handoff.json`,
       );
       expect(JSON.parse(readFileSync(handoffPath, "utf-8"))).toMatchObject({
@@ -905,7 +907,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       expect(createdUuid).toBeDefined();
       expect(
         readFileSync(
-          join(dir, "aidlc", ".aidlc-sessions", sessionId),
+          join(dir, "aidlc", ".aidlc-engine", "sessions", sessionId),
           "utf-8",
         ).trim(),
       ).toBe(createdUuid);
@@ -971,7 +973,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
         const handoffPath = join(
           dir,
           "aidlc",
-          ".aidlc-sessions",
+          ".aidlc-engine", "sessions",
           `${sessionOne}.handoff.json`,
         );
         expect(existsSync(handoffPath), entry.label).toBe(true);
@@ -986,7 +988,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
         ).toBe(0);
         expect(
           readFileSync(
-            join(dir, "aidlc", ".aidlc-sessions", ".kiro-ide-current-session"),
+            join(dir, "aidlc", ".aidlc-engine", "sessions", ".kiro-ide-current-session"),
             "utf-8",
           ).trim(),
           entry.label,
@@ -1034,7 +1036,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       );
       expect(modern.code).toBe(0);
       expect(
-        readFileSync(join(dir, "aidlc", ".aidlc-sessions", "sess_t218"), "utf-8").trim(),
+        readFileSync(join(dir, "aidlc", ".aidlc-engine", "sessions", "sess_t218"), "utf-8").trim(),
       ).toBe("00000000-0000-7000-8000-000000000001");
 
       const dispatcherPayload = JSON.stringify({
@@ -1049,7 +1051,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       expect(dispatcher.code).toBe(0);
       expect(
         readFileSync(
-          join(dir, "aidlc", ".aidlc-sessions", "sess_t218_dispatcher"),
+          join(dir, "aidlc", ".aidlc-engine", "sessions", "sess_t218_dispatcher"),
           "utf-8",
         ).trim(),
       ).toBe("00000000-0000-7000-8000-000000000001");
@@ -1062,14 +1064,14 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       expect(legacy.code).toBe(0);
       expect(
         readFileSync(
-          join(dir, "aidlc", ".aidlc-sessions", legacySessionId(dir)),
+          join(dir, "aidlc", ".aidlc-engine", "sessions", legacySessionId(dir)),
           "utf-8",
         ).trim(),
       ).toBe("00000000-0000-7000-8000-000000000001");
       const legacyHostMarker = join(
         dir,
         "aidlc",
-        ".aidlc-sessions",
+        ".aidlc-engine", "sessions",
         `.kiro-ide-legacy-plan-approval-${legacySessionId(dir)}.json`,
       );
       expect(
@@ -1195,9 +1197,14 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
     }
   });
 
+  // The first-step line the card writes for an /aidlc line it hands to the conductor.
+  const FIRST_STEP_LINE = "AI-DLC: this message is an AI-DLC request and AI-DLC has it on record. " +
+    `Run \`${withCopyLaunchOptions("bun .kiro/tools/aidlc.ts engine orchestrate next --entry")}\` now and do only what it prints.\n`;
+
   // A bare name that is no record, or words after a name, are the conductor's
   // to read (the engine hands them over): the prompt seam runs nothing for them
-  // and writes no terminal context. A record's own name is still run here.
+  // and writes no terminal context, only the first step, `next --entry`, which
+  // reads the line itself. A record's own name is still run here.
   test("8c2: the prompt seam leaves an unknown workspace word and words after a name to the conductor", () => {
     const dir = scratchProject(true);
     const slug = DEFAULT_RECORD_DIR.replace(/-[0-9a-f]+$/, "");
@@ -1207,7 +1214,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
           session_id: "sess_unknown_word", hook_event_name: "UserPromptSubmit", cwd: dir, prompt,
         }));
         expect(r.code, prompt).toBe(0);
-        expect(r.stdout, prompt).toBe("");
+        expect(r.stdout, prompt).toBe(FIRST_STEP_LINE);
       }
       const switched = runIdeStdin(dir, "verb-intercept", JSON.stringify({
         session_id: "sess_unknown_word", hook_event_name: "UserPromptSubmit", cwd: dir, prompt: `/aidlc intent ${slug}`,
@@ -1222,7 +1229,8 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
 
   // The chat's own selection decides which space a bare name is looked up in:
   // a chat bound to another space switches to that space's intent off-band,
-  // while a chat bound to the default space is handed the word.
+  // while a chat bound to the default space is handed the word: the card then
+  // names only the first step, `next --entry`, which reads the line itself.
   test("8c3: the prompt seam judges a bare name against the chat's own space", () => {
     const dir = scratchProject(true);
     try {
@@ -1243,7 +1251,7 @@ describe("t218 Kiro IDE hook adapter (USER_PROMPT env context)", () => {
       expect(bound.stdout).toContain("Now working on `auth` in space `teamb`.");
       const elsewhere = prompt("sess_default_chat");
       expect(elsewhere.code, elsewhere.stderr).toBe(0);
-      expect(elsewhere.stdout).toBe("");
+      expect(elsewhere.stdout).toBe(FIRST_STEP_LINE);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -3400,7 +3408,7 @@ describe("t218 Kiro IDE plan-approval enforcement", () => {
         join(
           dir,
           "aidlc",
-          ".aidlc-sessions",
+          ".aidlc-engine", "sessions",
           "plan-approval",
           `legacy-offer-${legacySessionId(dir, ownerHost.VSCODE_IPC_HOOK, ownerHost.VSCODE_PID)}.json`,
         ),
@@ -4550,7 +4558,7 @@ describe("t218 Kiro IDE plan-approval enforcement", () => {
         const offerPath = join(
           dir,
           "aidlc",
-          ".aidlc-sessions",
+          ".aidlc-engine", "sessions",
           "plan-approval",
           `legacy-offer-${legacySessionId(dir)}.json`,
         );
@@ -4648,7 +4656,7 @@ describe("t218 Kiro IDE plan-approval enforcement", () => {
       const offerPath = join(
         dir,
         "aidlc",
-        ".aidlc-sessions",
+        ".aidlc-engine", "sessions",
         "plan-approval",
         `legacy-offer-${legacySessionId(
           dir,
@@ -4756,7 +4764,7 @@ describe("t218 Kiro IDE plan-approval enforcement", () => {
         join(
           dir,
           "aidlc",
-          ".aidlc-sessions",
+          ".aidlc-engine", "sessions",
           "plan-approval",
           `legacy-offer-${legacySessionId(
             dir,
@@ -5519,7 +5527,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
   ] as const)("N6c: %s retains real prompt session identities without a startup callback", (_name, invoke) => {
     // Budget five sequential real hook invocations plus fixture setup and cleanup.
     const dir = scratchProject(true);
-    const marker = join(dir, "aidlc", ".aidlc-sessions", ".kiro-ide-current-session");
+    const marker = join(dir, "aidlc", ".aidlc-engine", "sessions", ".kiro-ide-current-session");
     const prompt = (session: string | undefined) => JSON.stringify({
       hook_event_name: "UserPromptSubmit",
       session_id: session,
@@ -5562,7 +5570,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
     ["dispatcher", runIdeDispatcherStdin],
   ] as const)("N6d: %s gives a chat's first prompt the Runtime Session line when no SessionStart ran", (_name, invoke) => {
     const dir = scratchProject(false);
-    const sessions = join(dir, "aidlc", ".aidlc-sessions");
+    const sessions = join(dir, "aidlc", ".aidlc-engine", "sessions");
     try {
       const first = invoke(dir, "record-human-turn", chatPrompt("sess_chat_one"));
       expect(first.code, first.stderr).toBe(0);
@@ -5615,7 +5623,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
       expect(auditEvents(dir, "SESSION_RESUMED")).toBe(1);
       expect(auditEvents(dir, "SESSION_STARTED")).toBe(2);
       expect(
-        readFileSync(join(dir, "aidlc", ".aidlc-sessions", ".current-session"), "utf8").trim(),
+        readFileSync(join(dir, "aidlc", ".aidlc-engine", "sessions", ".current-session"), "utf8").trim(),
       ).toBe("sess_wf_one");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -5624,7 +5632,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
 
   test("N6f: a chat the retained marker already names, but never started, starts on its next prompt", () => {
     const dir = scratchProject(true);
-    const sessions = join(dir, "aidlc", ".aidlc-sessions");
+    const sessions = join(dir, "aidlc", ".aidlc-engine", "sessions");
     try {
       // Earlier adapters retained every prompt's session_id without starting it.
       mkdirSync(sessions, { recursive: true });
@@ -5650,7 +5658,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
     const record = join(
       dir,
       "aidlc",
-      ".aidlc-sessions",
+      ".aidlc-engine", "sessions",
       "kiro-terminal",
       createHash("sha256").update("sess_started_before").digest("hex"),
       "session-started",
@@ -5674,7 +5682,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
 
   test("N6i: a chat an older release stamped but never bound resumes its own intent after another chat moved the cursor", () => {
     const dir = scratchProject(true);
-    const sessions = join(dir, "aidlc", ".aidlc-sessions");
+    const sessions = join(dir, "aidlc", ".aidlc-engine", "sessions");
     const otherIntent = "other-8000000000000002";
     try {
       const otherRecord = join(intentsDirOf(dir, DEFAULT_SPACE), otherIntent);
@@ -5706,7 +5714,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
     ["record-human-turn first", "space", ["record-human-turn", "verb-intercept"]],
   ] as const)("N6g: with %s, a new chat's first /aidlc %s command binds that chat, not the previous one", (_order, noun, targets) => {
     const dir = scratchProject(true);
-    const sessions = join(dir, "aidlc", ".aidlc-sessions");
+    const sessions = join(dir, "aidlc", ".aidlc-engine", "sessions");
     const otherIntent = "other-8000000000000002";
     const binding = (session: string) =>
       JSON.parse(readFileSync(join(sessions, `${session}.binding.json`), "utf8")) as unknown;
@@ -5913,7 +5921,7 @@ describe("t218 IDE 1.x stdin channel (snake_case payload, USER_PROMPT empty)", (
 
   // The text of every message record the hook kept (aidlc-message-store.ts).
   function messageTexts(dir: string): string[] {
-    const messages = join(dir, "aidlc", ".aidlc-sessions", "messages");
+    const messages = join(dir, "aidlc", ".aidlc-engine", "sessions", "messages");
     if (!existsSync(messages)) return [];
     return readdirSync(messages)
       .filter((name) => name.endsWith(".json"))
@@ -7439,8 +7447,8 @@ describe("t218 execute_pwsh aidlc values that cmd.exe would split", () => {
     const nextTextRefusal =
       "AIDLC stopped this command before it ran. Text after next holds characters that PowerShell or cmd.exe " +
       "(the aidlc command runs through aidlc.cmd) can change before AI-DLC sees it. Write the person's request, " +
-      "exactly as they typed it, with your file tool to aidlc/.aidlc-request-text/request.txt in this project, and " +
-      "run the same command with --request-file aidlc/.aidlc-request-text/request.txt in place of their words (and " +
+      "exactly as they typed it, with your file tool to aidlc/.aidlc-engine/request-text/request.txt in this project, and " +
+      "run the same command with --request-file aidlc/.aidlc-engine/request-text/request.txt in place of their words (and " +
       "the -- before them, if any), everything else on the line as it was. AI-DLC reads the file and removes it. " +
       "A flag's value cannot go through the file: the value of a next flag that takes any word (such as --report), " +
       "written before the request among the other flags, passes as one word holding & | < > ^ and no %, double or " +
@@ -7515,7 +7523,7 @@ describe("t218 execute_pwsh aidlc values that cmd.exe would split", () => {
       ["a quoted flag value after a value with one dash", `${next} --unit -x --report '"scan&review.json"'`],
       [
         "a quoted flag value after the request file",
-        `${next} --request-file aidlc/.aidlc-request-text/request.txt --report '"scan&review.json"'`,
+        `${next} --request-file aidlc/.aidlc-engine/request-text/request.txt --report '"scan&review.json"'`,
       ],
     ];
     const dir = scratchProject(false);
@@ -7963,7 +7971,7 @@ describe("t218 catch-up forgets a step reply the agent piped or captured away", 
   const SESSION = "sess_t218_piped";
   const BUNDLE = `sha256:${"a".repeat(64)}`;
   const PERSONA = { sha256: "b".repeat(64), at: "2026-10-10T00:00:00.000Z" };
-  const recordPath = (dir: string) => join(dir, "aidlc", ".aidlc-sessions", `${SESSION}.rules-delivered.json`);
+  const recordPath = (dir: string) => join(dir, "aidlc", ".aidlc-engine", "sessions", `${SESSION}.rules-delivered.json`);
   const seedRecord = (dir: string) => {
     mkdirSync(dirname(recordPath(dir)), { recursive: true });
     writeFileSync(recordPath(dir), `${JSON.stringify({ v: 2, last: BUNDLE, persona: PERSONA })}\n`);
@@ -8432,7 +8440,7 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
       const held = shell(dir, "aidlc next", "sess_bare_a");
       expect(held.code, held.stderr).toBe(2);
       const countPath = join(
-        dir, "aidlc", ".aidlc-sessions", "kiro-terminal",
+        dir, "aidlc", ".aidlc-engine", "sessions", "kiro-terminal",
         createHash("sha256").update("sess_bare_a").digest("hex"), "turn",
       );
       let countBefore = readFileSync(countPath, "utf-8");
@@ -8463,7 +8471,7 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
       // A marker left open past its age, one ahead of the clock (the clock went
       // back), or one that holds no time is a closed turn: the notice after it
       // is not held.
-      const marker = join(dir, "aidlc", ".aidlc-sessions", "sess_bare_a.turn-open");
+      const marker = join(dir, "aidlc", ".aidlc-engine", "sessions", "sess_bare_a.turn-open");
       for (const left of [
         `${new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()}\n`,
         `${new Date(Date.now() + 60 * 60 * 1000).toISOString()}\n`,
@@ -8506,7 +8514,7 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
     const dir = scratchProject(true);
     try {
       const sessionDir = join(
-        dir, "aidlc", ".aidlc-sessions", "kiro-terminal",
+        dir, "aidlc", ".aidlc-engine", "sessions", "kiro-terminal",
         createHash("sha256").update("sess_bare_a").digest("hex"),
       );
       // A terminal command the seam runs itself (a bare name that is no space
@@ -8574,7 +8582,7 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
       // A latch whose turn count is gone cannot say it is this turn's, on the
       // first call or on any call after it.
       const sessionDir = join(
-        dir, "aidlc", ".aidlc-sessions", "kiro-terminal",
+        dir, "aidlc", ".aidlc-engine", "sessions", "kiro-terminal",
         createHash("sha256").update("sess_bare_a").digest("hex"),
       );
       expect(existsSync(join(sessionDir, "latch.json"))).toBe(true);
@@ -8596,7 +8604,7 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
     const dir = scratchProject(true);
     try {
       const sessionDir = join(
-        dir, "aidlc", ".aidlc-sessions", "kiro-terminal",
+        dir, "aidlc", ".aidlc-engine", "sessions", "kiro-terminal",
         createHash("sha256").update("sess_bare_a").digest("hex"),
       );
       for (const leftover of [null, "x\n", "0x\n"]) {
@@ -8623,7 +8631,7 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
     () => {
       const dir = scratchProject(true);
       const sessionDir = join(
-        dir, "aidlc", ".aidlc-sessions", "kiro-terminal",
+        dir, "aidlc", ".aidlc-engine", "sessions", "kiro-terminal",
         createHash("sha256").update("sess_bare_a").digest("hex"),
       );
       const restore = () => {
@@ -8669,10 +8677,10 @@ describe("t218 a shell call on a turn whose terminal command already ran is refu
 // runs before the agent's first word on every typed line and Kiro adds its
 // stdout to the agent's context, so on an `/aidlc` line that is not a utility
 // the hook runs itself, the person-message card names the one first step: the
-// engine's `next`, which holds the person's recorded line (takePersonsOwnLine)
-// while no work is selected; with work on record the words stay the agent's.
+// skill's `next --entry`, which carries none of the person's words; the engine
+// reads their recorded line (entryLine), with or without work on record.
 describe("t218 the person-message card names the first engine step on an /aidlc line", () => {
-  const FIRST_STEP = "engine orchestrate next` now and do only what it prints.";
+  const FIRST_STEP = "engine orchestrate next --entry` now and do only what it prints.";
   const card = (dir: string, prompt: string, sessionId = "sess_first_step") =>
     runIdeStdin(dir, "person-message", JSON.stringify({
       session_id: sessionId,
@@ -8680,126 +8688,46 @@ describe("t218 the person-message card names the first engine step on an /aidlc 
       cwd: dir,
       prompt,
     }));
+  // Words, a plan's name before them or alone, a quoted request that opens
+  // with a flag-shaped word (#2401), a flag with words, a reply, and `/aidlc`
+  // alone: the card names the same call for every one.
+  const LINES = [
+    "/aidlc fix the greeter: it prints hello instead of greeting the person by name",
+    "/aidlc bugfix fix the login",
+    "/aidlc classic car rental website",
+    "/aidlc bugfix",
+    '/aidlc "--name the work after the bank"',
+    "/aidlc --scope bugfix build a notes app",
+    "/aidlc approve the plan",
+    "/aidlc take me back to requirements analysis",
+    "/aidlc",
+  ];
 
-  test("an /aidlc line with words, on a workspace with no work yet, names next", () => {
-    const dir = scratchProject(false);
-    try {
-      const r = card(dir, "/aidlc fix the greeter: it prints hello instead of greeting the person by name");
-      expect(r.code, r.stderr).toBe(0);
-      expect(r.stdout).toContain("AI-DLC: this message is an AI-DLC request");
-      expect(r.stdout).toContain(FIRST_STEP);
-      // One line, once: the three members print nothing else for this line.
-      expect(r.stdout.split(FIRST_STEP).length).toBe(2);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  // #2359 F1: a line that opens with a plan's name and goes on in words is a
-  // request like any other, so the card names the first step for it too.
-  test("an /aidlc line that opens with a plan's name and goes on in words names next, like any request", () => {
-    const dir = scratchProject(false);
-    try {
-      for (const [line, session] of [
-        ["/aidlc bugfix fix the login", "sess_first_step_plan_word"],
-        ["/aidlc classic car rental website", "sess_first_step_plan_word_2"],
-      ]) {
-        const r = card(dir, line, session);
-        expect(r.code, r.stderr).toBe(0);
-        expect(r.stdout, line).toContain(FIRST_STEP);
+  for (const withWork of [false, true]) {
+    test(`every /aidlc line that is no utility names next --entry, ${withWork ? "with work on record" : "before work exists"}`, () => {
+      const dir = scratchProject(withWork);
+      try {
+        LINES.forEach((line, index) => {
+          const r = card(dir, line, `sess_first_step_${withWork ? "work" : "fresh"}_${index}`);
+          expect(r.code, r.stderr).toBe(0);
+          expect(r.stdout, line).toContain("AI-DLC: this message is an AI-DLC request");
+          // One line, once, and never a call that carries their words.
+          expect(r.stdout.split(FIRST_STEP).length, line).toBe(2);
+          expect(r.stdout.split("do only what it prints").length, line).toBe(2);
+        });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
       }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+    });
+  }
 
-  // #2401 F1: one quoted argument is the person's request whatever its first
-  // word, so a request that opens with a flag-shaped word still gets the step.
-  test("a quoted /aidlc request that opens with a flag-shaped word names next", () => {
-    const dir = scratchProject(false);
-    try {
-      for (const [line, session] of [
-        ['/aidlc "--name the work after the bank"', "sess_first_step_quoted_flag"],
-        ['/aidlc "--description should be added to the CLI"', "sess_first_step_quoted_flag_2"],
-      ]) {
-        const r = card(dir, line, session);
-        expect(r.code, r.stderr).toBe(0);
-        expect(r.stdout, line).toContain(FIRST_STEP);
-      }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  // A plan's name typed alone is the person's pick with nothing said yet about
-  // the work. A bare `next` reads no such line, so the card names `next <plan>`,
-  // which asks what the work is for and creates nothing (#2378).
-  test("a plan's name typed alone names next <plan> before work exists, and nothing once it does", () => {
-    const fresh = scratchProject(false);
-    try {
-      for (const plan of ["bugfix", "workshop"]) {
-        const r = card(fresh, `/aidlc ${plan}`, `sess_first_step_plan_${plan}`);
-        expect(r.code, r.stderr).toBe(0);
-        expect(r.stdout, plan).toContain(`engine orchestrate next ${plan}\` now and do only what it prints.`);
-        expect(r.stdout.split("do only what it prints").length, plan).toBe(2);
-      }
-      // Something else typed beside the plan is the agent's to pass on whole.
-      const untaken = card(fresh, "/aidlc bugfix --verbose", "sess_first_step_plan_untaken");
-      expect(untaken.code, untaken.stderr).toBe(0);
-      expect(untaken.stdout).not.toContain("do only what it prints");
-    } finally {
-      rmSync(fresh, { recursive: true, force: true });
-    }
-    const dir = scratchProject(true);
-    try {
-      const r = card(dir, "/aidlc bugfix", "sess_first_step_plan_active");
-      expect(r.code, r.stderr).toBe(0);
-      expect(r.stdout).not.toContain("do only what it prints");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test("a bare /aidlc names next on any path; a reply in words after the entry names it only before work exists", () => {
-    const fresh = scratchProject(false);
-    try {
-      const reply = card(fresh, "/aidlc approve the plan", "sess_first_step_reply");
-      expect(reply.code, reply.stderr).toBe(0);
-      expect(reply.stdout).toContain(FIRST_STEP);
-    } finally {
-      rmSync(fresh, { recursive: true, force: true });
-    }
-    const dir = scratchProject(true);
-    try {
-      const bare = card(dir, "/aidlc");
-      expect(bare.code, bare.stderr).toBe(0);
-      expect(bare.stdout).toContain(FIRST_STEP);
-      // With this chat's workflow on record, a bare `next` is the work's own
-      // continuation and the engine reads no recorded line, so the words are
-      // the agent's to pass (the aidlc agent's skill does): no line.
-      for (const [prompt, session] of [
-        ["/aidlc approve the plan", "sess_first_step_reply_active"],
-        ["/aidlc take me back to requirements analysis", "sess_first_step_reentry"],
-      ]) {
-        const r = card(dir, prompt, session);
-        expect(r.code, r.stderr).toBe(0);
-        expect(r.stdout, prompt).not.toContain("do only what it prints");
-      }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test("a utility the card runs itself, a line with flags, plain words and a /aidlc-<name> entry get no first-step line", () => {
+  test("a utility the card runs itself, plain words and a /aidlc-<name> entry get no first-step line", () => {
     const dir = scratchProject(true);
     try {
       const help = card(dir, "/aidlc --help");
       expect(help.code, help.stderr).toBe(0);
       expect(help.stdout).toContain("has already run");
       expect(help.stdout).not.toContain("do only what it prints");
-      const flags = card(dir, "/aidlc --scope bugfix build a notes app", "sess_first_step_flags");
-      expect(flags.code, flags.stderr).toBe(0);
-      expect(flags.stdout).not.toContain("do only what it prints");
       const words = card(dir, "fix the greeter: it prints hello instead of greeting the person by name", "sess_first_step_words");
       expect(words.code, words.stderr).toBe(0);
       expect(words.stdout).not.toContain("do only what it prints");
@@ -8884,7 +8812,7 @@ describe("t218 a chat on Kiro's Default agent hears once how to stop the approva
     }
   });
 
-  // dist/kiro-ide runs AI-DLC as `bun .kiro/tools/aidlc.ts`, so Kiro's card
+  // dist/kiro-ide runs AI-DLC as `bun <its two options> .kiro/tools/aidlc.ts`, so Kiro's card
   // offers `bun *` or the exact command for it (a native install: `aidlc *`).
   test("the person who chose Always allow for AI-DLC's commands hears nothing; any other rule keeps the line", () => {
     const dir = scratchProject(false);
@@ -8907,12 +8835,14 @@ describe("t218 a chat on Kiro's Default agent hears once how to stop the approva
     try {
       // Kiro's own defaults: Pattern `bun *`, Apply to: This workspace.
       expect(heard(join(workspaceRules, "permissions.yaml"), shellRule("bun *"))).toBe(0);
-      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule("bun .kiro/tools/aidlc.ts *"))).toBe(0);
+      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule(withCopyLaunchOptions("bun .kiro/tools/aidlc.ts *")))).toBe(0);
       expect(heard(join(allRules, "permissions.json"), `${JSON.stringify({ rules: [{ capability: "shell", effect: "allow", match: ["*"] }] }, null, 2)}\n`)).toBe(0);
       // Kiro still asks: one exact command, a rule with more to it, a deny, another
       // capability, another workspace's rules, a file Kiro cannot read.
-      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule("bun .kiro/tools/aidlc.ts engine orchestrate next 'fix the docs'"))).toBe(1);
-      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule("bun *", "    exclude:\n      - bun .kiro/tools/aidlc.ts *\n"))).toBe(1);
+      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule(withCopyLaunchOptions("bun .kiro/tools/aidlc.ts engine orchestrate next 'fix the docs'")))).toBe(1);
+      // The first command the card names is `next --entry`; a rule for a bare `next` alone does not cover it.
+      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule(withCopyLaunchOptions("bun .kiro/tools/aidlc.ts engine orchestrate next")))).toBe(1);
+      expect(heard(join(workspaceRules, "permissions.yaml"), shellRule("bun *", `    exclude:\n      - ${withCopyLaunchOptions("bun .kiro/tools/aidlc.ts *")}\n`))).toBe(1);
       expect(heard(join(workspaceRules, "permissions.yaml"), shellRule("bun *").replace("effect: allow", "effect: deny"))).toBe(1);
       expect(heard(join(workspaceRules, "permissions.yaml"), "rules:\n  - capability: skill\n    effect: allow\n    match:\n      - aidlc\n")).toBe(1);
       mkdirSync(join(home, ".kiro", "workspace-roots", "0123456789abcdef"), { recursive: true });
