@@ -4,25 +4,29 @@ import type { AuthoredPluginBuild } from "../../workflow-definition/domain/autho
 import { pluginTokensForHost } from "../../workflow-definition/domain/plugin-tokens.ts";
 import { channelTokens } from "../domain/channel-tokens.ts";
 import { projectPluginDocuments } from "./plugin-documents.ts";
+import { projectPluginRuntimes } from "./plugin-runtimes.ts";
 import type { PluginBuildSession, PluginBuildView, PluginSessionPorts } from "./ports/plugin-session.ts";
 
 const projectPlugin: (ports: PluginSessionPorts, request: Parameters<PluginBuildSession["project"]>[0]) =>
   ReturnType<PluginBuildSession["project"]> = async (ports, request) => {
   const target = ports.readTarget({ host: request.host });
   if (!target.ok) return target;
-  const emitted = ports.projector.project({ plugin: request.plugin.plugin,
-    pluginFolder: new URL(`${encodeURIComponent(request.plugin.directory)}/`, ports.sources),
+  const pluginFolder = new URL(`${encodeURIComponent(request.plugin.directory)}/`, ports.sources);
+  const emitted = ports.projector.project({ plugin: request.plugin.plugin, pluginFolder,
     host: request.host, target: target.value, output: request.output,
     boundary: request.boundary, reviewerAgents: request.reviewerAgents });
   if (!emitted.ok) return refused([emitted.refusal]);
-  const documents = await projectPluginDocuments({ files: ports.documentFiles, emitted: emitted.value,
+  const documents = await projectPluginDocuments({ files: ports.documentFiles, emitted: emitted.value.output,
     plugin: request.plugin.plugin, host: request.host,
     documentHost: { directory: request.host.directory, rulesFolder: target.value.rulesFolder,
       commands: channelTokens({ channel: "copy", directory: request.host.directory,
         prefix: ports.commands.prefix, namespace: ports.commands.namespace }) },
     pluginTokens: pluginTokensForHost({ tokens: request.plugin.tokens, host: request.host.distribution }),
     agents: ports.agentModels, models: { flavor: target.value.tierFlavor, cap: request.modelCap } });
-  return documents.ok ? documents : refused([documents.refusal]);
+  if (!documents.ok) return refused([documents.refusal]);
+  const runtimes = await projectPluginRuntimes({ files: ports.documentFiles, compiler: ports.runtimeCompiler,
+    pluginFolder, contents: emitted.value.contents, plugin: request.plugin.plugin, host: request.host });
+  return runtimes.ok ? accepted(emitted.value.output) : refused([runtimes.refusal]);
 };
 
 const pluginCatalogues = (ports: PluginSessionPorts, request: Parameters<PluginBuildView["catalogues"]>[0]) => {

@@ -13,7 +13,7 @@ const request = { plugin, host: identity, target, pluginFolder: new URL("file://
 
 test("the fake records both port operations and returns configured catalogue names", () => {
   const fake = createRecordingPluginProjector({ catalogues: [".fixture-plugin/marketplace.json"] });
-  expect(fake.project(request)).toEqual({ ok: true, value: request.output });
+  expect(fake.project(request)).toEqual({ ok: true, value: { output: request.output, contents: request.output } });
   expect(fake.writeCatalogues({ output: request.output, targets: [{ host: identity, target }] }))
     .toEqual({ ok: true, value: [".fixture-plugin/marketplace.json"] });
   expect(fake.projections()).toEqual([request]);

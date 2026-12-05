@@ -24,7 +24,12 @@ export type PluginCatalogueRequest = {
   readonly targets: readonly HostedPluginTarget[];
 };
 
+export type EmittedPlugin = {
+  readonly output: URL;
+  readonly contents: URL;
+};
+
 export interface PluginProjector {
-  project(request: PluginProjectionRequest): Result<URL, ProjectionRefusal>;
+  project(request: PluginProjectionRequest): Result<EmittedPlugin, ProjectionRefusal>;
   writeCatalogues(request: PluginCatalogueRequest): Result<readonly string[], ProjectionRefusal>;
 }

@@ -1019,7 +1019,8 @@ test("bulk plugin builds refuse before emission when no plugin Method was loaded
 
 test("the real root binds its loaded plugin session to the injected projector and terminal adapter", async () => {
   const fileSystem = createInMemoryFileSystem({ files: { ...files,
-    "file:///output/plugins/test-pro/scratch/.claude-plugin/plugin.json": "{}" } });
+    "file:///output/plugins/test-pro/scratch/.claude-plugin/plugin.json": "{}",
+    "file:///plugins/test-pro/tools/test-pro-tool.ts": "export const tool = true;\n" } });
   const recorded = createRecordingPluginProjector({ catalogues: [".scratch-plugin/marketplace.json"] });
   const terminal = createRecordingTerminal();
   const root = createRoot({ hosts: [distributionMembers()],

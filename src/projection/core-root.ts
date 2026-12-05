@@ -1,4 +1,5 @@
 import type { Method } from "../workflow-definition/domain/method.ts";
+import { createEsbuildPluginRuntimeCompiler } from "./adapters/esbuild-plugin-runtime-compiler.ts";
 import { createLegacyPluginAgentModels } from "./adapters/legacy-plugin-agent-models.ts";
 import type { HostDataRenderer } from "./application/ports/host-surface.ts";
 import { createAgentPersonaPreparer } from "./application/agent-persona.ts";
@@ -163,6 +164,7 @@ export const createBuildProjection = (request: {
     extendedSubprocessTimeoutMs: extendedSubprocessTimeoutMs() };
   return {
     plugins: request.plugins, pluginAgentModels: createLegacyPluginAgentModels(),
+    pluginRuntimeCompiler: createEsbuildPluginRuntimeCompiler({ projectRoot: new URL("../../", import.meta.url) }),
     delegateShellFacts: facts, settingsCapabilities, nativeCommands,
     assembleHarness: harnessAssembler({ allows, facts, nativeCommands,
       frame: createCapturedFileFrame({ scratch: request.runnerScratch, frames: request.runnerFrames,

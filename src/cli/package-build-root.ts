@@ -292,6 +292,7 @@ export const createPackageBuildRoot: CreatePackageBuildRoot = (request) => {
   let core: MethodReading<CoreBuild> | undefined;
   const plugins = createPluginBuildSession({ sources: request.sources.plugins, projector: projection.plugins,
     documentFiles: request.platform.fileSystem, agentModels: projection.pluginAgentModels,
+    runtimeCompiler: projection.pluginRuntimeCompiler,
     commands: projection.nativeCommands,
     loadMethod: ({ core: loaded }) => loading.loadPlugins({ core: loaded, pluginsRoot: request.sources.plugins }),
     readTarget: ({ host }) => {

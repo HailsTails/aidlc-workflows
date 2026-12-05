@@ -11,7 +11,8 @@ export const createRecordingPluginProjector = (responses: {
   const projector: PluginProjector = {
     project: (request) => {
       projections.push(request);
-      return responses.projectionFailure ? refused(responses.projectionFailure) : accepted(request.output);
+      return responses.projectionFailure ? refused(responses.projectionFailure)
+        : accepted({ output: request.output, contents: request.output });
     },
     writeCatalogues: (request) => {
       catalogues.push(request);

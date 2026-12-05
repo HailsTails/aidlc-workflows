@@ -10,6 +10,7 @@ import type { NativeCommandRoutes } from "../../domain/native-command.ts";
 import type { PluginDocumentFiles } from "../plugin-documents.ts";
 import type { Tier } from "../../../workflow-definition/domain/vocabulary.ts";
 import type { PluginAgentModels } from "./plugin-agents.ts";
+import type { PluginRuntimeCompiler } from "./plugin-runtimes.ts";
 import type { PluginProjector } from "./plugins.ts";
 
 export type PluginEmission = {
@@ -36,6 +37,7 @@ export type PluginSessionPorts = {
   readonly sources: URL;
   readonly documentFiles: PluginDocumentFiles;
   readonly agentModels: PluginAgentModels;
+  readonly runtimeCompiler: PluginRuntimeCompiler;
   readonly commands: Pick<NativeCommandRoutes, "prefix" | "namespace">;
   readonly readTarget: (request: { readonly host: HostIdentity }) =>
     Result<HostPluginTarget, readonly (KernelRefusal | ProjectionRefusal)[]>;
