@@ -422,9 +422,11 @@ Selection and sync share the existing validated operation inventory boundary. A 
 ## Bucket A and bucket B allocation (2026-12-05)
 
 Helen decided on 2026-11-16 that Rin's drift re-lands on the rebuild in two
-buckets. **Bucket A** is the build-side Rin plugin: `plugins/rin`'s stages,
-scopes, rules and lenses, plus three named pieces of build-side drift: native
-agent rendering, the Codex runner root, and models and effort. It lands on
+buckets. **Bucket A** is the build-side Rin plugin: `plugins/rin` itself
+(the brief lists its stages, scopes, rules and lenses; Helen's own words are
+"rin plugin ... integrated bucket A"), plus the build-side drift, of which the
+decision names native agent rendering, the Codex runner root, and models and
+effort. It lands on
 `rebuild/foundation` before phase 2, through the Method's contribution reader
 (`readContribution` in `src/workflow-definition/adapters/read-contribution.ts`)
 and the host adapters (`src/hosts/<host>`). Anything
@@ -434,11 +436,14 @@ the runtime owners leave `core/tools/` and `core/hooks/`. Freeze hotfixes cut
 from old `main` join bucket B.
 
 This table tags every entry above against those definitions. It doesn't
-change any entry's disposition, evidence or retirement condition. A build-side
-entry that the decision doesn't name is marked **Unallocated**. It stays out
-of bucket A until Helen allocates it, because adding it would widen the
-bucket. Where an entry has a runtime half and an unnamed build half, the
-runtime half is B and the build half is unallocated.
+change any entry's disposition, evidence or retirement condition. The decision's
+proof sets the edge of bucket A: the Rin plugin golden
+(`tests/golden/rin-plugin`) records every file fork `main` writes for
+`plugins/rin` at the frozen pin, so all plugin content is A. A build-side
+entry the decision doesn't name is marked **A if the golden needs it**: it
+lands with bucket A only when the golden can't match without it, and
+otherwise stays with the legacy build. Where an entry has a runtime half, the
+runtime half is B.
 
 The foundation compared is the phase 1 seal
 `ecbaf43a7dca867cf8c26d5915f99d9dce567221` (tag `phase1-complete-20261124`),
@@ -455,18 +460,18 @@ name before they're closed.
 | Entry | Bucket | Lands in | Note |
 | --- | --- | --- | --- |
 | Repository automation | Neither | Fork repository policy | Not installed output. Stays with the fork's `.github`. |
-| `plugins/rin` stages, scopes, rules and lenses | A | Contribution reader (`src/workflow-definition/adapters/read-plugin-content.ts`, `read-contribution.ts`) | Named in the decision. To be proved by the Rin plugin golden, which doesn't exist yet. Today foundation carries only `plugins/test-pro`. |
-| Other `plugins/rin` content: agents, knowledge, sensors, plugin tools | Unallocated | Contribution reader, if allocated | Ships with the plugin, but the decision names only stages, scopes, rules and lenses. |
+| `plugins/rin` stages, scopes, rules and lenses | A | Contribution reader (`src/workflow-definition/adapters/read-plugin-content.ts`, `read-contribution.ts`) | Named in the decision. Proved by the Rin plugin golden (`tests/golden/rin-plugin`, fork PR #179). Today foundation carries only `plugins/test-pro`. |
+| Other `plugins/rin` content: agents, knowledge, sensors, hooks, plugin tools | A | Contribution reader | Part of the plugin, and recorded in the Rin plugin golden. Hook files ship as plugin content; their registration is the N rows' bucket B. |
 | Rin scope policy (`guard_policy: strict`) | A | Plugin scopes, through the contribution reader | Authored in `plugins/rin` scopes. Resolution of the default stays upstream's. |
-| CD-46 sensor transport and baseline membership | Unallocated | Plugin tool content, if allocated | A Rin plugin tool. Follows whatever is decided for plugin tools. |
+| CD-46 sensor transport and baseline membership | A | Plugin tool content | A Rin plugin tool, recorded in the golden. |
 | Consumer overlays | B | Installation | Named in the decision as bucket B. |
 | 22 (compatible open-workflow refresh) | B | Installation and Execution | Named in the decision as bucket B. |
 | 1 (selection honours parked workflows) | B | Execution | Runtime (`aidlc-utility.ts`). |
 | 2, 3, 3a (implementation evidence) | B | Execution | Runtime (`aidlc-state.ts`, `aidlc-graph.ts`). |
-| 4, U1 (authored topology, no generated seed) | B; build half unallocated | Runtime graph loader; the Method's graph compile, if allocated | The runtime half retires with phase 2 P2.1 #2 to #4. |
+| 4, U1 (authored topology, no generated seed) | B; build half A if the golden needs it | Runtime graph loader; the Method's graph compile | The runtime half retires with phase 2 P2.1 #2 to #4. |
 | 5 (per-stage `approval_mode`) | B | Execution | Named in the decision as bucket B (autonomy). The Rin plugin golden will show whether the Method carries the field through unchanged. |
 | 6, U6: plugin agent tiers | A | Workflow Definition participation and host adapters | Named in the decision (models and effort). |
-| 6, U6: document transforms, substitution tokens, bootstrap hook collision refusal | Unallocated | Projection or Packaging, if allocated | Build side, but not named in the decision. |
+| 6, U6: document transforms, substitution tokens, bootstrap hook collision refusal | A if the golden needs it | Projection or Packaging | Build side, but not named in the decision. |
 | U8, U9 (Codex native TOML agents) | A; install half B | Codex adapter (`src/hosts/codex/projection`); install-order validation at compose | Native agent rendering is named in the decision. Validating agents before stages at install is runtime. |
 | Codex plugin runner skill root | A, upstream at base | Codex adapter and plugin compose template | Named in the decision. `fdcdd894` is in the base; run the ordinary compose and runner checks the section names before retiring. |
 | N1 to N6, U2, U4 (plugin hook registration) | B | Installation and host hook adapters | Named in the decision as bucket B (native hooks). |
@@ -474,7 +479,7 @@ name before they're closed.
 | 7, U3 (invoking checkout) | B | Execution and host hook adapters | Named in the decision as bucket B (rooting). |
 | 8 (forward-only task sync) | B | Execution | Runtime. |
 | 10, 11 (reviewer refusal text, tree binding) | B | Execution | Named in the decision as bucket B (review authority). |
-| 12 (staged payload swap) | Unallocated | Packaging (`src/packaging/application/package-distributions.ts`), if allocated | Build side, but not named in the decision, and Packaging isn't one of its landing routes. |
+| 12 (staged payload swap) | A if the golden needs it | Packaging (`src/packaging/application/package-distributions.ts`) | Build side, but not named in the decision, and Packaging isn't one of its landing routes. |
 | 13 (recovered rejection rows) | B | Execution | Named in the decision as bucket B (review accounting). |
 | Review recovery accounting | B | Execution | Named in the decision as bucket B. |
 | Source identity | B | Execution | Runtime. |
@@ -482,14 +487,14 @@ name before they're closed.
 | 16 (steering dedupe) | B | Execution | Runtime (steering and directive tools). |
 | 17, 18, 19 (locks, lazy FFI) | B | Execution and kernel | Runtime. |
 | 20, 21 (sensor writer notices) | B | Execution and host hook adapters | Runtime. |
-| Packaging cost (bundled compiler API) | Unallocated | Packaging, if allocated | Build side, not named in the decision. |
-| U5a (narrow Claude permissions) | Unallocated | Claude adapter (`src/hosts/claude/projection/settings-renderer.ts`), if allocated | Build side, not named in the decision. |
+| Packaging cost (bundled compiler API) | A if the golden needs it | Packaging | Build side, not named in the decision. |
+| U5a (narrow Claude permissions) | A if the golden needs it | Claude adapter (`src/hosts/claude/projection/settings-renderer.ts`) | Build side, not named in the decision. |
 | 6b (Claude model pins) | A | Workflow Definition participation and host adapters | Named in the decision (models and effort). |
 | U7 model choice (Codex) | A | Codex adapter | Named in the decision (models and effort). |
 | OpenCode role policy | A | OpenCode adapter | Named in the decision (models and effort). |
-| Promotion rebuild adapter | B; build half unallocated | The Rin promotion wrapper; Packaging's runtime companion emitter, if allocated | The wrapper calls the runtime rebuild. |
+| Promotion rebuild adapter | B; build half A if the golden needs it | The Rin promotion wrapper; Packaging's runtime companion emitter | The wrapper calls the runtime rebuild. |
 | Consumer lint script | B | Execution (sensor) | Runtime (`core/tools/aidlc-sensor-linter.ts`). |
-| Codex copied-tool argv allowlist | B; build half unallocated | Plugin sync rule ownership; Codex adapter rules rendering, if allocated | |
+| Codex copied-tool argv allowlist | B; build half A if the golden needs it | Plugin sync rule ownership; Codex adapter rules rendering | |
 | Sensor customization adoption | B | Installation | Runtime (composer and refresh). |
 | Validated session transport backport | B, upstream at base | None | `4f815ffe` is in the base, so foundation already has it. Retire once confirmed at the consumer pin. |
 | Explicit-root selection ownership | B | Installation | Runtime. |
@@ -498,5 +503,5 @@ name before they're closed.
 <!-- markdownlint-enable MD013 -->
 
 The bucket B list starts as every B row above. Each freeze hotfix is added as
-a new row tagged B. The unallocated rows wait on Helen's call on whether
-bucket A widens to cover them.
+a new row tagged B. Bucket A's landing PR names which "A if the golden needs
+it" rows it carried.
