@@ -656,6 +656,34 @@ describe("t315 standalone plugin builder", () => {
     expect(treeDiff(join(EXPECTED_ROOT, "claude"), outDir, asShippedBuild("claude"))).toEqual([]);
   });
 
+  test("a plugin's own hook files ship beside the compose bootstrap", () => {
+    const pluginRoot = copyPlugin("own-hooks");
+    const hook = join(pluginRoot, "hooks", "guards", "guard-x.mjs");
+    mkdirSync(dirname(hook), { recursive: true });
+    writeFileSync(hook, "export {};\n");
+    const outDir = join(scratch, "own-hooks-output");
+
+    const result = run([pluginRoot, "claude", outDir, "--json"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(join(outDir, "hooks", "guards", "guard-x.mjs"), "utf-8")).toBe("export {};\n");
+    expect(existsSync(join(outDir, "hooks", "compose.ts"))).toBe(true);
+  });
+
+  test("a plugin hook named like a compose bootstrap file refuses the build", () => {
+    const pluginRoot = copyPlugin("bootstrap-named-hook");
+    mkdirSync(join(pluginRoot, "hooks"), { recursive: true });
+    writeFileSync(join(pluginRoot, "hooks", "aidlc-plugin-compose.ts"), "export {};\n");
+    const outDir = join(scratch, "bootstrap-named-hook-output");
+
+    const result = run([pluginRoot, "cursor", outDir, "--json"]);
+
+    expect(result.status).not.toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "ships hooks/aidlc-plugin-compose.ts, which collides with the compose bootstrap the packager emits",
+    );
+  });
+
   test("validation errors refuse the build with exit 1", () => {
     const pluginRoot = copyPlugin("invalid-plugin");
     rmSync(join(pluginRoot, ".aidlc-plugin", "plugin.json"));

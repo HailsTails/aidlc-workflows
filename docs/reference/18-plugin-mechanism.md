@@ -59,6 +59,7 @@ plugins/<name>/
   agents/<plugin>-<role>-agent.md        # ✅ NEW agents (stem == frontmatter name)
   scopes/<plugin>-<name>.md              # ✅ NEW scopes (stem == frontmatter name)
   knowledge/<agent-slug>/…               # ✅ per-agent METHODOLOGY knowledge
+  hooks/…                                # ✅ hook files, shipped beside the compose bootstrap (names it emits are refused)
   tests/                                 # the plugin's own content validation (integration tier)
   memory/rules.md                        # house rules, one section at the plugin's level (section 7)
   memory/phases/<phase>.md               # phase rules, one section in that phase's rule file (section 7)
