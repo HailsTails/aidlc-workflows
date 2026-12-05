@@ -9,7 +9,7 @@ const plugin = accept(pluginId("test-pro"));
 const target = { format: "store", manifestDir: ".fixture-plugin", marketplaceDir: ".fixture-plugin",
   catalogue: "written" as const, installRoots: [".fixture"], rulesFolder: null, tierFlavor: "claude" as const };
 const request = { plugin, host: identity, target, pluginFolder: new URL("file:///source/"),
-  output: new URL("file:///output/"), boundary: new URL("file:///boundary/"), reviewerAgents: new Set<string>() };
+  output: new URL("file:///output/"), boundary: new URL("file:///boundary/"), channel: "copy" as const, reviewerAgents: new Set<string>() };
 
 test("the fake records both port operations and returns configured catalogue names", () => {
   const fake = createRecordingPluginProjector({ catalogues: [".fixture-plugin/marketplace.json"] });

@@ -26,7 +26,7 @@ export const createLegacyPluginProjector = ({ hookTemplates }: {
       const emitted = buildPluginProjection({ pluginRoot: Bun.fileURLToPath(request.pluginFolder),
         target: targetForEmitter(request), outDir: Bun.fileURLToPath(request.output),
         outputBoundary: Bun.fileURLToPath(request.boundary), templateHooksDir: Bun.fileURLToPath(hookTemplates),
-        reviewerAgents: request.reviewerAgents, firstParty: true });
+        reviewerAgents: request.reviewerAgents, firstParty: true, channel: request.channel });
       return accepted({ output: asFolder(request.output), contents: asFolder(Bun.pathToFileURL(emitted.pluginRoot)) });
     } catch (error) {
       return refused({ kind: "plugin-emit-failed", plugin: request.plugin,

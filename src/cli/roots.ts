@@ -151,6 +151,7 @@ export type PluginsBuildRequest = {
   readonly hosts: readonly HostIdentity[];
   readonly output: URL;
   readonly boundary: URL;
+  readonly channel: Channel;
   readonly modelCap: Tier | null;
 };
 

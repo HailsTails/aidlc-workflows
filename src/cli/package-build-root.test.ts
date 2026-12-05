@@ -1012,7 +1012,7 @@ test("bulk plugin builds refuse before emission when no plugin Method was loaded
   const root = createPackageBuildRoot({ hosts: [distributionMembers()],
     platform: { fileSystem: createInMemoryFileSystem({ files: {} }), processRunner, yaml, digester, terminal },
     outliner, sources, runnerFrames });
-  expect(await root.buildPlugins({ plugins: [], hosts: [], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/"), modelCap: null }))
+  expect(await root.buildPlugins({ plugins: [], hosts: [], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/"), channel: "copy", modelCap: null }))
     .toEqual(refused([{ kind: "render-failed", concept: "host-data", name: "plugin-build",
       reason: "Load the plugin Method before building its projections." }]));
 });
@@ -1030,14 +1030,14 @@ test("the real root binds its loaded plugin session to the injected projector an
   accept(await root.loadPlugins({ core }));
   const plugin = { plugin: accept(pluginId("test-pro")), directory: "test-pro", tokens: NO_PLUGIN_TOKENS };
   expect(await root.buildPlugins({ plugins: [plugin], hosts: [SCRATCH_HOST],
-    output: new URL("file:///output/"), boundary: new URL("file:///boundary/"), modelCap: null })).toEqual(accepted({
+    output: new URL("file:///output/"), boundary: new URL("file:///boundary/"), channel: "copy", modelCap: null })).toEqual(accepted({
       emitted: [new URL("file:///output/plugins/test-pro/scratch/")],
       catalogues: [".scratch-plugin/marketplace.json"],
     }));
   expect(recorded.projections()).toEqual([{ plugin: plugin.plugin,
     pluginFolder: new URL("file:///plugins/test-pro/"), host: SCRATCH_HOST,
     target: scratchHostDistributionFixture.plugin, output: new URL("file:///output/plugins/test-pro/scratch/"),
-    boundary: new URL("file:///boundary/"), reviewerAgents: new Set(),
+    boundary: new URL("file:///boundary/"), channel: "copy", reviewerAgents: new Set(),
   }]);
   expect(recorded.catalogues()).toEqual([{ output: new URL("file:///output/plugins/"),
     targets: [{ host: SCRATCH_HOST, target: scratchHostDistributionFixture.plugin }] }]);
@@ -1058,7 +1058,7 @@ test("bulk plugin builds preserve the distribution reader's KernelRefusal before
   accept(await root.loadPlugins({ core }));
   expect(await root.buildPlugins({ plugins: [{ plugin: accept(pluginId("test-pro")), directory: "test-pro",
     tokens: NO_PLUGIN_TOKENS }],
-    hosts: [SCRATCH_HOST], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/"), modelCap: null }))
+    hosts: [SCRATCH_HOST], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/"), channel: "copy", modelCap: null }))
     .toEqual(refused([{ kind: "invalid-path", base: "project", raw: "../outside" }]));
   expect(terminal.output()).toEqual([]);
 });

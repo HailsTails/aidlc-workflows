@@ -11,7 +11,7 @@ import { channelTokens } from "./channel-tokens.ts";
 import type { NeutralDocument } from "./neutral-surface.ts";
 
 type LegacyMeaning = "escaped-dispatcher" | "escaped-hook" | "workspace" | "configuration"
-  | "dispatcher" | "delegate" | "hook" | "allowlist" | "invoke-token" | "tools-token"
+  | "intent-create" | "namespaced-dispatcher" | "dispatcher" | "delegate" | "hook" | "allowlist" | "invoke-token" | "tools-token"
   | "namespace-token" | "runtime-guidance" | "hook-guidance" | "permissions-guidance"
   | "tools-guidance" | "cwd-guidance" | "host-native-block";
 
@@ -144,6 +144,12 @@ const compile = (source: string, dialect: LegacyNativeContext) => {
   parse("configuration", new RegExp(
     String.raw`\bbun\s+${project}${folder}/tools/aidlc-utility\.ts${quote}\s+config-change\s+--(depth|test-strategy|review|guard-policy|change-control|sensors|learnings|summary-confirmation|guard\.(?:plan-approval|review-freeze|state-transition|reviewer-scope))\b`, "gi"),
   mention => commands.trusted(`config set ${mention[1]}`));
+  literal("intent-create", new RegExp(
+    String.raw`\bbun\s+${project}${folder}/tools/aidlc-utility\.ts${quote}\s+intent-create\b`, "gi"),
+  commands.trusted("intent create"));
+  literal("namespaced-dispatcher", new RegExp(
+    String.raw`\bbun\s+${project}${folder}/tools/aidlc\.ts${quote}\s+${escapeLegacyLiteral(commands.namespace)}\b`, "gi"),
+  commands.prefix);
   parse("dispatcher", new RegExp(
     String.raw`\bbun\s+${project}${folder}/tools/aidlc(?:-([a-z0-9-]+))?\.ts${quote}`, "gi"),
   mention => mention[1] === undefined ? commands.prefix : commands.trusted(mention[1]));
@@ -169,6 +175,13 @@ const compile = (source: string, dialect: LegacyNativeContext) => {
     LEGACY_NATIVE_GUIDANCE.cwd);
   return { nativeText: text, occurrences: Object.freeze(occurrences), replacements: Object.freeze(replacements) };
 };
+
+export const projectNativeInvocations = (request: {
+  readonly text: string;
+  readonly host: HostIdentity;
+  readonly commands: NativeCommandRoutes;
+}): string => compile(request.text, { host: request.host, commands: request.commands,
+  permissions: { kind: "authored" }, replacements: [] }).nativeText;
 
 const declareLegacyFile = <File extends ProjectedFile>(request: {
   readonly context: LegacyNativeContext | undefined;

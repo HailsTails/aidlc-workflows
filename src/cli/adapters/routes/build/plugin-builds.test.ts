@@ -11,7 +11,8 @@ const plugin = { plugin: accept(pluginId("test-pro")), directory: "test-pro", to
 const first = host({ name: "first", directory: ".first" });
 const second = host({ name: "second", directory: ".second" });
 const request = { plugins: [plugin], hosts: [first, second], output: new URL("file:///dist/"),
-  boundary: new URL("file:///boundary/"), modelCap: "templated" as const };
+  boundary: new URL("file:///boundary/"), channel: "copy" as const,
+  modelCap: "templated" as const };
 
 const fixture = () => {
   const emit = mock<Parameters<typeof createPluginBuilds>[0]["emit"]>(async ({ output }) => accepted(output));
@@ -26,9 +27,9 @@ test("plugin builds visit each plugin-host pair and write catalogues once afterw
     new URL("file:///dist/plugins/test-pro/first/"), new URL("file:///dist/plugins/test-pro/second/")],
     catalogues: [".first-plugin/marketplace.json"] } });
   expect(emit).toHaveBeenNthCalledWith(1, { plugin, host: first,
-    output: new URL("file:///dist/plugins/test-pro/first/"), boundary: request.boundary, modelCap: "templated" });
+    output: new URL("file:///dist/plugins/test-pro/first/"), boundary: request.boundary, channel: "copy", modelCap: "templated" });
   expect(emit).toHaveBeenNthCalledWith(2, { plugin, host: second,
-    output: new URL("file:///dist/plugins/test-pro/second/"), boundary: request.boundary, modelCap: "templated" });
+    output: new URL("file:///dist/plugins/test-pro/second/"), boundary: request.boundary, channel: "copy", modelCap: "templated" });
   expect(catalogues).toHaveBeenCalledTimes(1);
   expect(catalogues).toHaveBeenCalledWith({ output: new URL("file:///dist/plugins/"), hosts: [first, second] });
   expect(terminal.output()).toEqual([
@@ -70,4 +71,15 @@ test("a later emission refusal retains the earlier literal success line and stop
   expect(emit).toHaveBeenCalledTimes(2);
   expect(catalogues).not.toHaveBeenCalled();
   expect(terminal.output()).toEqual(["[plugin:test-pro] emitted dist/plugins/test-pro/first/\n"]);
+});
+
+test("a native build reports its emissions under the release output", async () => {
+  const { terminal, build } = fixture();
+
+  await build({ ...request, hosts: [first], output: new URL("file:///dist-release/"), channel: "native" });
+
+  expect(terminal.output()).toEqual([
+    "[plugin:test-pro] emitted dist-release/plugins/test-pro/first/\n",
+    "[plugins] emitted dist-release/plugins/.first-plugin/marketplace.json\n",
+  ]);
 });

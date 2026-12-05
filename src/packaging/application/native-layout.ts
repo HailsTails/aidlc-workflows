@@ -6,7 +6,7 @@ import type { ProjectedFile } from "../../projection/domain/projected-file.ts";
 import type { NativeCommandRoutes } from "../../projection/domain/native-command.ts";
 import type { PackagingRefusal } from "../domain/artifact.ts";
 import type { NativeRelease } from "../domain/payload.ts";
-import { nativeBareToolPattern } from "../domain/native-invocations.ts";
+import { nativeInvocationLeftovers } from "../../projection/domain/native-leftovers.ts";
 import { nativePolicyObligation } from "../../projection/domain/native-policy.ts";
 import { compiledLegacyNativeFile, legacyNativeProgram, legacyNativeTextPath } from "../../projection/domain/legacy-native-source.ts";
 
@@ -50,29 +50,11 @@ const admitNativeSources = (request: NativeLayoutRequest): Result<readonly Proje
   );
 };
 
-const nativeFailures = (file: ProjectedFile, request: NativeLayoutRequest): readonly PackagingRefusal[] => {
-  if (nativeFileTreatment(file) === "preserve-content") return [];
-  const text = textOf(file.content);
-  const reasons = ["{{INVOKE}}", "{{TOOL_PREFIX}}", "{{OPTION_LETTERS}}"].filter((token) => text.includes(token))
-    .map((token) => `unexpanded ${token}`);
-  const directory = request.host.directory.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (new RegExp(String.raw`\bbun\s+[^\n]*${directory}/(?:tools|hooks)/aidlc`).test(text)) {
-    reasons.push("bun invocation survived native projection");
-  }
-  if (new RegExp(nativeBareToolPattern(request.routes).source, "i").test(text)) {
-    reasons.push("bare bun invocation survived native projection");
-  }
-  if (/\baidlc\s+engine\s+(?:utility|runner-gen)\b/.test(text)) {
-    reasons.push("retired engine alias survived native projection");
-  }
-  const checkedText = request.release.replacements.reduce((unmaskedText, replacement) =>
-    unmaskedText.replaceAll(replacement.to, replacement.to.replace(/[^\n]/g, "")), text);
-  reasons.push(...request.routes.unresolvable({ file: file.path, text: checkedText }));
-  if (file.path.includes("/agents/") && /"allowedCommands"\s*:\s*\[[\s\S]*?"bun [^"]*tools\//.test(text)) {
-    reasons.push("bun allowlist survived native projection");
-  }
-  return reasons.map((reason) => ({ kind: "native-leftover", path: file.path, reason }));
-};
+const nativeFailures = (file: ProjectedFile, request: NativeLayoutRequest): readonly PackagingRefusal[] =>
+  nativeFileTreatment(file) === "preserve-content" ? [] : nativeInvocationLeftovers({ path: file.path,
+    text: textOf(file.content), directory: request.host.directory, routes: request.routes,
+    generated: request.release.replacements.map((replacement) => replacement.to) })
+    .map((reason) => ({ kind: "native-leftover", path: file.path, reason }));
 
 export const nativeLayoutFiles = (request: NativeLayoutRequest)
 : Result<readonly ProjectedFile[], readonly PackagingRefusal[]> => {

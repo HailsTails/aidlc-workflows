@@ -552,8 +552,10 @@ harness you publish. `<harness>` is the name `aidlc config --harness` takes; the
 two Kiro names keep their folder names in the output: `kiro` (Kiro IDE and Kiro
 CLI v3) builds `dist/kiro-ide/`, and `kiro-v2` (Kiro CLI (V2)) builds
 `dist/kiro/`. The repository packager uses the same emitter to build
-first-party `dist/plugins/<name>/<harness>/` trees, so its byte-parity guard also
-guards external builds. Publish the output to a git repo with semver tags and a
+first-party copy-channel `dist/plugins/<name>/<harness>/` trees, so its byte-parity
+guard also guards external builds, and native `dist-release/plugins/<name>/<harness>/`
+trees. In a native tree, core engine invocations in the plugin's instructions and
+hook registrations run the installed `aidlc` command instead of Bun. Publish the output to a git repo with semver tags and a
 `marketplace.json`; teams then install through the host's native commands.
 
 The repository packager bundles the packages a plugin module imports, so an

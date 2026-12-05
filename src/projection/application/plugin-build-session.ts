@@ -4,6 +4,7 @@ import type { AuthoredPluginBuild } from "../../workflow-definition/domain/autho
 import { pluginTokensForHost } from "../../workflow-definition/domain/plugin-tokens.ts";
 import { channelTokens } from "../domain/channel-tokens.ts";
 import { projectPluginDocuments } from "./plugin-documents.ts";
+import { projectPluginNativeInvocations } from "./plugin-native-invocations.ts";
 import { projectPluginRuntimes } from "./plugin-runtimes.ts";
 import type { PluginBuildSession, PluginBuildView, PluginSessionPorts } from "./ports/plugin-session.ts";
 
@@ -14,7 +15,7 @@ const projectPlugin: (ports: PluginSessionPorts, request: Parameters<PluginBuild
   const pluginFolder = new URL(`${encodeURIComponent(request.plugin.directory)}/`, ports.sources);
   const emitted = ports.projector.project({ plugin: request.plugin.plugin, pluginFolder,
     host: request.host, target: target.value, output: request.output,
-    boundary: request.boundary, reviewerAgents: request.reviewerAgents });
+    boundary: request.boundary, channel: request.channel, reviewerAgents: request.reviewerAgents });
   if (!emitted.ok) return refused([emitted.refusal]);
   const documents = await projectPluginDocuments({ files: ports.documentFiles, emitted: emitted.value.output,
     plugin: request.plugin.plugin, host: request.host,
@@ -26,7 +27,11 @@ const projectPlugin: (ports: PluginSessionPorts, request: Parameters<PluginBuild
   if (!documents.ok) return refused([documents.refusal]);
   const runtimes = await projectPluginRuntimes({ files: ports.documentFiles, compiler: ports.runtimeCompiler,
     pluginFolder, contents: emitted.value.contents, plugin: request.plugin.plugin, host: request.host });
-  return runtimes.ok ? accepted(emitted.value.output) : refused([runtimes.refusal]);
+  if (!runtimes.ok) return refused([runtimes.refusal]);
+  if (request.channel === "copy") return accepted(emitted.value.output);
+  const native = await projectPluginNativeInvocations({ files: ports.documentFiles, output: emitted.value.output,
+    plugin: request.plugin.plugin, host: request.host, commands: ports.commands });
+  return native.ok ? native : refused([native.refusal]);
 };
 
 const pluginCatalogues = (ports: PluginSessionPorts, request: Parameters<PluginBuildView["catalogues"]>[0]) => {

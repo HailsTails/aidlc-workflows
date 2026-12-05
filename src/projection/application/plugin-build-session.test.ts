@@ -22,12 +22,15 @@ const plugin = { plugin: accept(pluginId("test-pro")), directory: "space plugin"
 const initial: AuthoredPluginBuild = { method: methodSliceFixture, plugins: [plugin] };
 const replacement: AuthoredPluginBuild = { method: brand<Method>({ ...methodSliceFixture, stages: [] }), plugins: [] };
 const emission = { plugin, host: first, output: new URL("file:///output/"), boundary: new URL("file:///boundary/"),
-  modelCap: "balanced" as const };
+  channel: "copy" as const, modelCap: "balanced" as const };
 const target = { format: "test-format", manifestDir: ".first-plugin", marketplaceDir: ".first-plugin",
   catalogue: "written" as const, installRoots: [".first"], rulesFolder: "steering", tierFlavor: "claude" as const };
 const catalogue = { output: new URL("file:///catalogues/"), hosts: [first, second] };
 const methodFailure = refused([{ kind: "invalid-file" as const,
   location: { kind: "stage-pins" as const }, issues: ["retained Method failure"] }]);
+
+const routes: PluginSessionPorts["commands"] = { prefix: "aidlc-run", namespace: "aidlc", delegates: ["state"],
+  adapterHooks: new Set(), trusted: (suffix) => `aidlc-run ${suffix}`, unresolvable: () => [] };
 
 const fixture = () => {
   const loadMethod = mock<PluginSessionPorts["loadMethod"]>().mockResolvedValue(accepted(initial));
@@ -52,7 +55,7 @@ const fixture = () => {
   const session = createPluginBuildSession({ loadMethod, readTarget, projector: { project, writeCatalogues },
     sources: new URL("file:///plugins/"), documentFiles: { readTree, writeFile },
     agentModels: { placeModel, writeNativeAgent }, runtimeCompiler,
-    commands: { prefix: "aidlc-run", namespace: "aidlc" } });
+    commands: routes });
   return { session, loadMethod, readTarget, project, writeCatalogues, readTree, writeFile, placeModel };
 };
 
@@ -83,7 +86,7 @@ test("a failed reload preserves the last successful Method and encoded plugin di
   expect(await accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
   expect(current.project).toHaveBeenCalledWith({ plugin: plugin.plugin,
     pluginFolder: new URL("file:///plugins/space%20plugin/"), host: first, target,
-    output: emission.output, boundary: emission.boundary,
+    output: emission.output, boundary: emission.boundary, channel: "copy",
     reviewerAgents: new Set(["aidlc-product-lead-agent", "aidlc-architecture-reviewer-agent"]) });
   expect(current.loadMethod).toHaveBeenCalledTimes(2);
 });
@@ -187,4 +190,32 @@ test("a plugin agent's model follows the host's tier flavor and the build's mode
 
   expect(current.placeModel).toHaveBeenCalledWith({ flavor: "claude", cap: "balanced", within: "agents/x-agent.md",
     text: "---\nname: x\n---\n" });
+});
+
+test("a native emission routes every copy-era invocation left in the emitted tree onto the host's native commands",
+  async () => {
+    const current = fixture();
+    const tree = (text: string) => accepted({ unreadable: [], files: [{ path: accept(sourcePath("skills/x.md")),
+      content: { kind: "text" as const, text } }] });
+    current.readTree.mockResolvedValueOnce(tree("{{TOOL_PREFIX}}aidlc-state.ts show"))
+      .mockResolvedValueOnce(tree(""))
+      .mockResolvedValueOnce(tree("bun .first/tools/aidlc-state.ts show"));
+
+    expect(await current.session.project({ ...emission, channel: "native", reviewerAgents: new Set() }))
+      .toEqual(accepted(emission.output));
+
+    expect(current.project).toHaveBeenCalledWith(expect.objectContaining({ channel: "native" }));
+    expect(current.writeFile).toHaveBeenLastCalledWith({ file: new URL("file:///output/skills/x.md"),
+      content: { kind: "text", text: "aidlc-run state show" } });
+  });
+
+test("a copy emission leaves the emitted tree's invocations as the copy channel renders them", async () => {
+  const current = fixture();
+  current.readTree.mockResolvedValue(accepted({ unreadable: [], files: [{ path: accept(sourcePath("skills/x.md")),
+    content: { kind: "text", text: "{{TOOL_PREFIX}}aidlc-state.ts show" } }] }));
+
+  await current.session.project({ ...emission, reviewerAgents: new Set() });
+
+  expect(current.writeFile).toHaveBeenLastCalledWith({ file: new URL("file:///output/skills/x.md"),
+    content: { kind: "text", text: "bun .first/tools/aidlc-state.ts show" } });
 });

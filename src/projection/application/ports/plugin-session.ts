@@ -6,6 +6,7 @@ import type { AuthoredCoreMethod, AuthoredPluginBuild, PluginBuildTarget }
 import type { MethodRefusal } from "../../../workflow-definition/domain/refusals.ts";
 import type { HostPluginTarget } from "../../domain/host-surface.ts";
 import type { ProjectionRefusal } from "../../domain/projection.ts";
+import type { DistributionChannel } from "../../domain/projected-file.ts";
 import type { NativeCommandRoutes } from "../../domain/native-command.ts";
 import type { PluginDocumentFiles } from "../plugin-documents.ts";
 import type { Tier } from "../../../workflow-definition/domain/vocabulary.ts";
@@ -15,7 +16,8 @@ import type { PluginProjector } from "./plugins.ts";
 
 export type PluginEmission = {
   readonly plugin: PluginBuildTarget; readonly host: HostIdentity;
-  readonly output: URL; readonly boundary: URL; readonly modelCap: Tier | null;
+  readonly output: URL; readonly boundary: URL; readonly channel: DistributionChannel;
+  readonly modelCap: Tier | null;
 };
 
 export type PluginBuildView = {
@@ -38,7 +40,7 @@ export type PluginSessionPorts = {
   readonly documentFiles: PluginDocumentFiles;
   readonly agentModels: PluginAgentModels;
   readonly runtimeCompiler: PluginRuntimeCompiler;
-  readonly commands: Pick<NativeCommandRoutes, "prefix" | "namespace">;
+  readonly commands: NativeCommandRoutes;
   readonly readTarget: (request: { readonly host: HostIdentity }) =>
     Result<HostPluginTarget, readonly (KernelRefusal | ProjectionRefusal)[]>;
 };
