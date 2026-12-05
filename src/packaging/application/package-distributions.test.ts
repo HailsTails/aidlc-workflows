@@ -68,19 +68,21 @@ test("a full build orders forget, sweep, copy/native writes, plugins and record"
   expect(current.events).toEqual([
     "fingerprint", "prepare", "forget", "list:file:///repo/dist/", "remove:file:///repo/dist/stale.txt",
     "list:file:///repo/dist-release/", "remove:file:///repo/dist-release/stale.txt",
-    "remove:file:///repo/dist-release/plugins", "remove:file:///repo/dist/plugins",
-    "payload:claude:copy", "write:claude:copy", "payload:claude:native", "write:claude:native", "plugins", "record",
+    "remove:file:///repo/dist/plugins", "remove:file:///repo/dist-release/plugins",
+    "payload:claude:copy", "write:claude:copy", "payload:claude:native", "write:claude:native",
+    "plugins:copy:file:///repo/dist/", "plugins:native:file:///repo/dist-release/", "record",
   ]);
   expect(current.record).toHaveBeenCalledWith({ hosts: [claude.distribution], builtFrom: "before" });
 });
 
-test("a named build removes only selected plugin trees and retains unrelated hosts and plugins", async () => {
+test("a named build removes only selected plugin trees of both channels and retains unrelated hosts and plugins",
+  async () => {
   const current = fixture();
   expect(await current.operation.build({ hosts: [codex], sweep: "named", refusals: [] }))
     .toEqual(accepted({ record: "recorded" }));
   expect(current.list).not.toHaveBeenCalled();
-  expect(current.remove).toHaveBeenCalledTimes(1);
-  expect(current.remove).toHaveBeenCalledWith(new URL("file:///repo/dist/plugins/test-pro/codex"));
+  expect(current.remove.mock.calls).toEqual([[new URL("file:///repo/dist/plugins/test-pro/codex")],
+    [new URL("file:///repo/dist-release/plugins/test-pro/codex")]]);
   expect(current.writePayload).toHaveBeenNthCalledWith(1, { root: new URL("file:///repo/dist/codex/"), payload: current.produced[0] });
   expect(current.writePayload).toHaveBeenNthCalledWith(2, { root: new URL("file:///repo/dist-release/codex/"), payload: current.produced[1] });
 });
@@ -91,7 +93,9 @@ test("a changed input is an explicit recorded outcome after an otherwise finishe
   expect(await current.operation.build({ hosts: [claude], sweep: "named", refusals: [] }))
     .toEqual(accepted({ record: "inputs-changed" }));
   expect(current.events).toEqual(["fingerprint", "prepare", "forget", "remove:file:///repo/dist/plugins/test-pro/claude",
-    "payload:claude:copy", "write:claude:copy", "payload:claude:native", "write:claude:native", "plugins"]);
+    "remove:file:///repo/dist-release/plugins/test-pro/claude",
+    "payload:claude:copy", "write:claude:copy", "payload:claude:native", "write:claude:native",
+    "plugins:copy:file:///repo/dist/", "plugins:native:file:///repo/dist-release/"]);
 });
 
 test("a refused copy payload stops before writing, plugins and source recording", async () => {

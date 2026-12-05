@@ -98,7 +98,8 @@ function verifyGeneratedInventory(): {
   plugins: string[];
 } {
   const harnesses = sourceHarnesses();
-  const releaseHarnesses = directoryNames(join(REPO_ROOT, "dist-release"));
+  const releaseHarnesses = directoryNames(join(REPO_ROOT, "dist-release"))
+    .filter((name) => name !== "plugins");
   if (!sameNames(releaseHarnesses, harnesses)) {
     throw new Error(
       `generated release harness inventory differs from source: expected ` +
@@ -115,12 +116,22 @@ function verifyGeneratedInventory(): {
   }
 
   const plugins = sourcePlugins();
-  const pluginsRoot = join(REPO_ROOT, "dist", "plugins");
+  for (const pluginsRoot of [join(REPO_ROOT, "dist", "plugins"), join(REPO_ROOT, "dist-release", "plugins")]) {
+    verifyPluginInventory({ pluginsRoot, plugins, harnesses });
+  }
+  return { harnesses, plugins };
+}
+
+function verifyPluginInventory({ pluginsRoot, plugins, harnesses }: {
+  readonly pluginsRoot: string;
+  readonly plugins: readonly string[];
+  readonly harnesses: readonly string[];
+}): void {
   // The dot folders hold the catalogue our plugins share, not a plugin.
   const generatedPlugins = directoryNames(pluginsRoot).filter((name) => !name.startsWith("."));
   if (!sameNames(generatedPlugins, plugins)) {
     throw new Error(
-      `generated plugin inventory differs from source: expected ` +
+      `generated plugin inventory in ${relative(REPO_ROOT, pluginsRoot)} differs from source: expected ` +
         `${plugins.join(", ") || "none"}, found ${generatedPlugins.join(", ") || "none"}`,
     );
   }
@@ -128,12 +139,11 @@ function verifyGeneratedInventory(): {
     const pluginHarnesses = directoryNames(join(pluginsRoot, plugin));
     if (!sameNames(pluginHarnesses, harnesses)) {
       throw new Error(
-        `generated plugin ${plugin} harness inventory differs from source: expected ` +
-          `${harnesses.join(", ")}, found ${pluginHarnesses.join(", ") || "none"}`,
+        `generated plugin ${plugin} harness inventory in ${relative(REPO_ROOT, pluginsRoot)} differs from source: ` +
+          `expected ${harnesses.join(", ")}, found ${pluginHarnesses.join(", ") || "none"}`,
       );
     }
   }
-  return { harnesses, plugins };
 }
 
 function releaseSourceDigest(): string {
@@ -312,7 +322,8 @@ async function build(argv: string[]): Promise<void> {
     createBunYamlParser, createBunContentDigester, createProcessTerminal: () => createProcessTerminal(),
     createPluginProjector: createLegacyPluginProjector, createPackageBuildRoot });
   const archives = await root.buildReleaseArchives({ archives: pathToFileURL(`${output}/`),
-    pluginTrees: pathToFileURL(`${join(REPO_ROOT, "dist", "plugins")}/`),
+    pluginTrees: { copy: pathToFileURL(`${join(REPO_ROOT, "dist", "plugins")}/`),
+      native: pathToFileURL(`${join(REPO_ROOT, "dist-release", "plugins")}/`) },
     names: { runtime: runtimeName, copyRuntime: copyRuntimeName }, stampedAs: stampedAs.value,
     modelCap: readMemoryCap(join(REPO_ROOT, "core", "memory")) });
   if (!archives.ok) throw new Error(JSON.stringify(archives.refusal));

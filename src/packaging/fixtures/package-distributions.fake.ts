@@ -50,8 +50,8 @@ export const createDistributionBuildFixture = (options: {
     accepted(scratchRoots.shift() ?? new URL("file:///scratch/second/")));
   const read = mock<OutputTrees["read"]>(async () => accepted([]));
   const outputs: OutputTrees = { root: new URL("file:///repo/"), list, remove, writePayload, scratch, read };
-  const buildPlugins = mock<DistributionPlugins["build"]>(async () => {
-    events.push("plugins"); return accepted(undefined);
+  const buildPlugins = mock<DistributionPlugins["build"]>(async ({ output, channel }) => {
+    events.push(`plugins:${channel}:${output.href}`); return accepted(undefined);
   });
   const plugins: DistributionPlugins = { directories: ["test-pro"], build: buildPlugins };
   const prepare = mock<Parameters<typeof createPackageDistributions>[0]["prepare"]>(async () => {

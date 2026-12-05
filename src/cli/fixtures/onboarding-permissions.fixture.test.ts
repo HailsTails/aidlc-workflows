@@ -177,9 +177,7 @@ const deliveredSourceFiles = (files: readonly ProjectedFile[]): readonly Project
 });
 const quotedRefusal = refused<readonly PackagingRefusal[]>([
   { kind: "native-leftover", path: path(".codex/config.toml"), reason: "bun invocation survived native projection" },
-  { kind: "native-leftover", path: path(".codex/config.toml"), reason: ".codex/config.toml:7: unresolvable projected namespace invocation \"aidlc engine engine\"" },
   { kind: "native-leftover", path: path(".codex/onboarding.md"), reason: "bun invocation survived native projection" },
-  { kind: "native-leftover", path: path(".codex/onboarding.md"), reason: ".codex/onboarding.md:1: unresolvable projected namespace invocation \"aidlc engine engine\"" },
 ]);
 
 test.each([

@@ -245,7 +245,8 @@ const packageRoutes = ({ root, request, projection, packaging, pluginsFor, build
         hosts: request.hosts.map((module) => module.host),
         terminal: request.platform.terminal, workingDirectory: request.workingDirectory,
         emit: async (plugin) => {
-          const emitted = await plugins.project({ ...plugin, boundary: plugin.output, modelCap: reading.cap });
+          const emitted = await plugins.project({ ...plugin, boundary: plugin.output, channel: "copy",
+            modelCap: reading.cap });
           return emitted.ok ? accepted(undefined) : refused(emitted.refusal
             .map((failure) => "reason" in failure ? failure.reason : JSON.stringify(failure)).join("\n"));
         } });

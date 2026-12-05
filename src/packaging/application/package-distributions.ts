@@ -4,7 +4,7 @@ import { accepted, refused, type Result } from "../../kernel/result.ts";
 import { identicalRootConflicts } from "../domain/identical-root-conflicts.ts";
 import { strayOutputs } from "../domain/stray-outputs.ts";
 import { treeDifferences } from "../domain/tree-differences.ts";
-import type { Payload } from "../domain/payload.ts";
+import { CHANNELS, type Payload } from "../domain/payload.ts";
 import type { DistributionBuildFailure, DistributionPayloads, DistributionPlugins,
   OutputTrees, PackageDistributions, PackagedSources } from "./ports.ts";
 
@@ -44,19 +44,21 @@ const removeStrays = async (request: {
       .map((name) => new URL(encodeURIComponent(name), request.folder)) }) : refused([present.refusal]);
 };
 
+const OUTPUT_FOLDERS = ["dist/", "dist-release/"] as const;
+
 const sweepOutputs = async (request: PassRequest & { readonly sweep: "full" | "named" }):
   Promise<Result<void, readonly DistributionBuildFailure[]>> => {
-  const copy = new URL("dist/", asFolder(request.root));
+  const folders = OUTPUT_FOLDERS.map((folder) => new URL(folder, asFolder(request.root)));
   if (request.sweep === "named") return removeEntries({ outputs: request.ports.outputs,
-    entries: request.ports.plugins.directories.flatMap((plugin) => request.hosts.map((host) =>
-      new URL(`plugins/${encodeURIComponent(plugin)}/${encodeURIComponent(host.distribution)}`, copy))) });
-  const copied = await removeStrays({ outputs: request.ports.outputs, folder: copy,
-    expected: [...request.hosts.map((host) => host.distribution), "plugins"] });
-  if (!copied.ok) return copied;
-  const native = await removeStrays({ outputs: request.ports.outputs,
-    folder: new URL("dist-release/", asFolder(request.root)),
-    expected: request.hosts.map((host) => host.distribution) });
-  return native.ok ? removeEntries({ outputs: request.ports.outputs, entries: [new URL("plugins", copy)] }) : native;
+    entries: folders.flatMap((folder) => request.ports.plugins.directories.flatMap((plugin) => request.hosts.map((host) =>
+      new URL(`plugins/${encodeURIComponent(plugin)}/${encodeURIComponent(host.distribution)}`, folder)))) });
+  const swept = await folders.reduce<Promise<Result<void, readonly DistributionBuildFailure[]>>>(async (pending, folder) => {
+    const previous = await pending;
+    return previous.ok ? removeStrays({ outputs: request.ports.outputs, folder,
+      expected: [...request.hosts.map((host) => host.distribution), "plugins"] }) : previous;
+  }, Promise.resolve(accepted(undefined)));
+  return swept.ok ? removeEntries({ outputs: request.ports.outputs,
+    entries: folders.map((folder) => new URL("plugins", folder)) }) : swept;
 };
 
 const writePair = async (request: PassRequest & { readonly host: HostIdentity }):
@@ -92,8 +94,12 @@ const buildPass = async (request: PassRequest): Promise<Result<void, readonly Di
   if (copied.length > 0) return refused(copied);
   const native = identicalRootConflicts({ payloads: pairs.natives });
   if (native.length > 0) return refused(native);
-  const output = new URL("dist/", asFolder(request.root));
-  return request.ports.plugins.build({ hosts: request.hosts, output, boundary: output });
+  return CHANNELS.reduce<Promise<Result<void, readonly DistributionBuildFailure[]>>>(async (pending, channel) => {
+    const previous = await pending;
+    if (!previous.ok) return previous;
+    const output = new URL(channel === "copy" ? "dist/" : "dist-release/", asFolder(request.root));
+    return request.ports.plugins.build({ hosts: request.hosts, output, boundary: output, channel });
+  }, Promise.resolve(accepted(undefined)));
 };
 
 const comparePasses = async (request: { readonly outputs: OutputTrees; readonly first: URL; readonly second: URL }):

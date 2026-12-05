@@ -151,6 +151,7 @@ export type PluginsBuildRequest = {
   readonly hosts: readonly HostIdentity[];
   readonly output: URL;
   readonly boundary: URL;
+  readonly channel: Channel;
   readonly modelCap: Tier | null;
 };
 
@@ -170,7 +171,7 @@ export type BuildRoutesRequest = {
 export type BuildRoutes = (request: BuildRoutesRequest) => readonly CommandRoute[];
 export type ReleaseArchivesRequest = {
   readonly archives: URL;
-  readonly pluginTrees: URL;
+  readonly pluginTrees: Readonly<Record<Channel, URL>>;
   readonly names: { readonly runtime: string; readonly copyRuntime: string };
   readonly stampedAs: FrameworkVersion;
   readonly modelCap: Tier | null;

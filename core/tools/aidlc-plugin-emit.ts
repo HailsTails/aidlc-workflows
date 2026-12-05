@@ -76,6 +76,7 @@ export interface BuildPluginProjectionOptions {
   lockTimeoutMs?: number;
   // Set only by the repository packager, for this repository's own plugins/.
   firstParty?: boolean;
+  channel?: "copy" | "native";
 }
 
 export interface PluginProjectionResult {
@@ -660,12 +661,17 @@ export function droppedPluginRegistrations(
   return owned;
 }
 
+function nativeStoreSync(target: PluginTarget): string {
+  return `AIDLC_HARNESS_DIR=${target.harnessLeaf} AIDLC_HARNESS_NAME=${target.harnessName} ${trustedCommand("plugin sync")}`;
+}
+
 function writeHookWiring(
   pluginName: string,
   hostName: string,
   outDir: string,
   pluginDir: string,
   target: PluginTarget,
+  channel: "copy" | "native",
 ): void {
   if (target.kind === "kiro") return;
   if (target.kind === "kiro-ide") {
@@ -674,7 +680,9 @@ function writeHookWiring(
     writeFileSync(join(outDir, registration.path), registration.text);
     return;
   }
-  const command = composeCommand(target, hostName);
+  const command = channel === "native" && target.kind === "store"
+    ? nativeStoreSync(target)
+    : composeCommand(target, hostName);
   if (target.kind === "cursor") {
     writeFileSync(
       join(pluginDir, "hooks", "hooks.json"),
@@ -985,7 +993,7 @@ export function buildPluginProjection(
         options.templateHooksDir,
         options.target,
       );
-      writeHookWiring(pluginName, host.plugin, outDir, pluginDir, options.target);
+      writeHookWiring(pluginName, host.plugin, outDir, pluginDir, options.target, options.channel ?? "copy");
       copyPluginContent(
         pluginRoot,
         pluginDir,
