@@ -3,7 +3,8 @@ import type { MethodSourcePath } from "./method-source.ts";
 
 export type KnowledgeAudience =
   | { readonly kind: "shared" }
-  | { readonly kind: "agent"; readonly agent: AgentSlug };
+  | { readonly kind: "agent"; readonly agent: AgentSlug }
+  | { readonly kind: "reference" };
 
 export type KnowledgeDocument = {
   readonly source: MethodSourcePath;

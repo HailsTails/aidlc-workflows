@@ -4,7 +4,7 @@ import type { AuthoredContent, CapturedMethodFiles, CapturedSourceFile,
   FrontmatterParser, MarkdownOutliner } from "../application/ports.ts";
 import { agentSlug, type Owner } from "../domain/identities.ts";
 import type { HookDeclaration } from "../domain/hooks.ts";
-import type { KnowledgeDocument } from "../domain/knowledge.ts";
+import type { KnowledgeAudience, KnowledgeDocument } from "../domain/knowledge.ts";
 import { methodSourcePath, type MethodSource, type MethodSourceKind,
   type MethodSourceLocation } from "../domain/method-source.ts";
 import type { MethodRefusal } from "../domain/refusals.ts";
@@ -50,13 +50,18 @@ const decodeGroup = <Definition>(request: { readonly files: readonly CapturedSou
   });
 };
 
-const knowledgeDecoder: Decoder<KnowledgeDocument> = (source) => translated(source, () => {
-  const folder = source.path.split("/")[1] ?? "";
-  return { source: source.path, owner: source.owner,
-    audience: folder === "aidlc-shared" ? { kind: "shared" } : {
-      kind: "agent", agent: authoredValue(agentSlug(folder)) },
-  };
-});
+const SHARED_KNOWLEDGE_FOLDER = "aidlc-shared";
+const AGENT_KNOWLEDGE_FOLDER = /-agent$/;
+
+const audienceOf = (folder: string): KnowledgeAudience => {
+  if (folder === SHARED_KNOWLEDGE_FOLDER) return { kind: "shared" };
+  if (AGENT_KNOWLEDGE_FOLDER.test(folder)) return { kind: "agent", agent: authoredValue(agentSlug(folder)) };
+  return { kind: "reference" };
+};
+
+const knowledgeDecoder: Decoder<KnowledgeDocument> = (source) => translated(source, () => ({
+  source: source.path, owner: source.owner, audience: audienceOf(source.path.split("/")[1] ?? ""),
+}));
 
 export const decodeAuthoredContent = (request: { readonly files: CapturedMethodFiles;
   readonly outliner: MarkdownOutliner; readonly parser: FrontmatterParser;

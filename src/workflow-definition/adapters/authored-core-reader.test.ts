@@ -36,3 +36,15 @@ test("malformed UTF-8 refuses at the captured source without a repository read",
     } }],
   });
 });
+
+test("a knowledge folder is shared, an agent's, or reference material no agent preloads", () => {
+  const text = { kind: "text" as const, text: "# Notes\n" };
+  const knowledge = ["aidlc-shared/a.md", "aidlc-developer-agent/b.md", "release-notes/c.md"]
+    .map((within) => ({ within: source(within), content: text }));
+
+  const reading = accept(decodeAuthoredCore({ files: { ...files, knowledge }, parser, outliner, hooks: [] }));
+
+  expect(reading.core.knowledge.map((document) => document.audience)).toEqual<unknown>([
+    { kind: "shared" }, { kind: "agent", agent: "aidlc-developer-agent" }, { kind: "reference" },
+  ]);
+});
