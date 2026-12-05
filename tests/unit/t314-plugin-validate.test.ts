@@ -857,15 +857,31 @@ never read
     );
   });
 
-  test("f: tests, fixtures, and *.test.ts payloads under tools fail", () => {
+  test("f: unclassified tests and fixtures directories under tools fail", () => {
     const root = fixture();
     write(join(root, "tools", "tests", "case.json"), "{}\n");
+    write(join(root, "tools", "nested", "__tests__", "case.ts"), "export {};\n");
     write(join(root, "tools", "fixtures", "input.txt"), "fixture\n");
     write(join(root, "tools", "helper.test.ts"), "test\n");
     const payloads = validatePluginRoot(root).errors.filter(
       (finding) => finding.rule === "tools-payload",
     );
-    expect(payloads).toHaveLength(3);
+    expect(payloads.map((finding) => finding.file)).toEqual([
+      "tools/fixtures/input.txt",
+      "tools/nested/__tests__/case.ts",
+      "tools/tests/case.json",
+    ]);
+  });
+
+  test("maintained tool tests and test fixtures validate with runtime tools", () => {
+    const root = fixture();
+    write(join(root, "tools", "helper.test.ts"), "export {};\n");
+    write(join(root, "tools", "nested", "helper.spec.mtsx"), "export {};\n");
+    write(join(root, "tools", "test-fixtures", "input.json"), "{}\n");
+
+    const result = validatePluginRoot(root);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
   });
 
   test("linked plugin files and directories fail with path-specific findings", () => {
