@@ -426,7 +426,8 @@ buckets. **Bucket A** is the build-side Rin plugin: `plugins/rin`'s stages,
 scopes, rules and lenses, plus three named pieces of build-side drift: native
 agent rendering, the Codex runner root, and models and effort. It lands on
 `rebuild/foundation` before phase 2, through the Method's contribution reader
-(`ContributionSource`) and the host adapters (`src/hosts/<host>`). Anything
+(`readContribution` in `src/workflow-definition/adapters/read-contribution.ts`)
+and the host adapters (`src/hosts/<host>`). Anything
 that can't enter that way is a missing core seam to design upstream-clean.
 **Bucket B** is Rin's runtime drift. It re-lands through phase 2's seams once
 the runtime owners leave `core/tools/` and `core/hooks/`. Freeze hotfixes cut
@@ -469,7 +470,7 @@ name before they're closed.
 | U8, U9 (Codex native TOML agents) | A; install half B | Codex adapter (`src/hosts/codex/projection`); install-order validation at compose | Native agent rendering is named in the decision. Validating agents before stages at install is runtime. |
 | Codex plugin runner skill root | A, upstream at base | Codex adapter and plugin compose template | Named in the decision. `fdcdd894` is in the base; run the ordinary compose and runner checks the section names before retiring. |
 | N1 to N6, U2, U4 (plugin hook registration) | B | Installation and host hook adapters | Named in the decision as bucket B (native hooks). |
-| N3b (Codex trust entries) | B | Installation and Codex adapter | Hook trust goes with native hooks. |
+| N3b (Codex trust entries) | B | Installation and Codex adapter | Trust is read here as part of native hooks. The register's own retirement condition keeps it independent of hook-seam retirement, so it may retire separately. |
 | 7, U3 (invoking checkout) | B | Execution and host hook adapters | Named in the decision as bucket B (rooting). |
 | 8 (forward-only task sync) | B | Execution | Runtime. |
 | 10, 11 (reviewer refusal text, tree binding) | B | Execution | Named in the decision as bucket B (review authority). |
