@@ -74,6 +74,7 @@ const READABLE_STAGES = [
   },
   { shape: "the unit kinds each artifact is produced for", text: FUNCTIONAL_DESIGN },
   { shape: "a numbered plugin stage with a composer prior", text: PLUGIN_STAGE },
+  { shape: "a stage nobody answers", text: `{${VALID_STAGE_FIELDS}, "approval_mode": "autonomous" }` },
 ];
 
 const STAGE_BASICS = `
@@ -120,6 +121,11 @@ const REFUSED_STAGES = [
     shape: "an artifact produced for no unit kind",
     text: `{${VALID_STAGE_FIELDS}, "produces_kinds": { "entities": [] } }`,
     issues: [{ code: "too_small", path: ["produces_kinds", "entities"] }],
+  },
+  {
+    shape: "an approval mode that is neither human nor autonomous",
+    text: `{${VALID_STAGE_FIELDS}, "approval_mode": "maybe" }`,
+    issues: [{ code: "invalid_value", path: ["approval_mode"] }],
   },
 ];
 
