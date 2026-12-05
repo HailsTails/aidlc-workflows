@@ -22,7 +22,7 @@ const exampleStage: Stage = {
   execution: { trigger: "always", condition: "Feature request" },
   participation: { mode: "inline", lead: { kind: "conductor" }, supports: [] },
   cardinality: { kind: "once" }, workspace: "read-only", produces: [], consumes: [],
-  requires: [], sensors: [], review: null, summaryConfirmation: "none",
+  requires: [], sensors: [], review: null, summaryConfirmation: "none", approval: "human",
   activation: { kind: "always" }, composerPrior: null, requiredSections: [],
   briefing: { inputs: "Intent", outputs: "Requirements", instructions: { text: "", headings: [] } },
 };
@@ -92,7 +92,7 @@ const detailedStage: Stage = { ...exampleStage,
   composerPrior: { targets: ["iae", "ve"], cost: 2, role: "core", projectTypes: ["brownfield"] },
   review: { reviewer: agent("reviewer"), artifact: artifact("requirements"),
     maxIterations: 2, reviewClass: "advisory" },
-  summaryConfirmation: "required",
+  summaryConfirmation: "required", approval: "autonomous",
 };
 const detailedMethod = brand<Method>({ ...coreMethod,
   stages: [detailedStage], installedPlugins: [accept(pluginId("test-pro"))],
@@ -173,6 +173,7 @@ const DETAILED_GRAPH = `[
     "reviewer_max_iterations": 2,
     "review_class": "advisory",
     "summary_confirmation": "required",
+    "approval_mode": "autonomous",
     "inputs": "Intent",
     "outputs": "Requirements",
     "rules_in_context": [

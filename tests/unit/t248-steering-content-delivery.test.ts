@@ -2515,7 +2515,7 @@ function pluginReviewerMethod() {
           obligation: "required", unitKinds: "all" }],
         consumes: [], requires: [], sensors: [], review: { reviewer: reviewer.slug,
           artifact: artifact("release-review"), maxIterations: 2, reviewClass: "adversarial" },
-        summaryConfirmation: "none", activation: { kind: "always" }, composerPrior: null,
+        summaryConfirmation: "none", approval: "human", activation: { kind: "always" }, composerPrior: null,
         requiredSections: [], briefing: { inputs: "Release", outputs: "Review",
           instructions: { text: "", headings: [] } },
       }],

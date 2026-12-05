@@ -16,7 +16,7 @@ const mob: Stage = {
   participation: { mode: "mob", lead: { kind: "agent", agent: agent("aidlc-architect-agent") },
     supports: [agent("aidlc-developer-agent")] },
   cardinality: { kind: "once" }, workspace: "read-only", produces: [],
-  consumes: [], requires: [], sensors: [], review: null, summaryConfirmation: "none",
+  consumes: [], requires: [], sensors: [], review: null, summaryConfirmation: "none", approval: "human",
   activation: { kind: "always" }, composerPrior: null, requiredSections: [],
   briefing: { inputs: "", outputs: "", instructions: { text: "", headings: [] } },
 };

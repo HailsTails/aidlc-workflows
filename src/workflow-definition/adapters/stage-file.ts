@@ -54,6 +54,7 @@ export const StageFileSchema = z.strictObject({
   reviewer_max_iterations: z.number().int().positive().optional(),
   review_class: z.enum(["adversarial", "advisory"]).optional(),
   summary_confirmation: z.enum(["required", "if-present"]).optional(),
+  approval_mode: z.enum(["human", "autonomous"]).optional(),
   when: z.strictObject({ "producer-in-plan": kebab }).optional(),
   ars: composerPrior.optional(),
   required_sections: z.array(z.string().min(1)).optional(),
