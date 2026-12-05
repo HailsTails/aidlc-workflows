@@ -78,3 +78,10 @@ test("only Codex writes a native agent", () => {
 
   expect(native).toEqual(accepted(null));
 });
+
+test("an opencode agent's effort is written as its variant", () => {
+  const placed = createLegacyPluginAgentModels().placeModel({ flavor: "opencode", cap: "balanced", within, text: judgment });
+
+  expect(placed).toEqual(accepted({ tier: "judgment",
+    text: `${frontmatter}variant: medium\ndisallowedTools: Task\n---\nBody\n` }));
+});

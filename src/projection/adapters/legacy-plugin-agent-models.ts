@@ -6,12 +6,12 @@ import type { PluginAgentModels, PluginAgentModelPolicy } from "../application/p
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 
-const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const describeFailure = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
-const withoutBom = (text: string): string => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+const stripBom = (text: string): string => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 
-const readTier = (request: { readonly within: string; readonly text: string }): Result<Tier | null, string> => {
-  const frontmatter = withoutBom(request.text).match(FRONTMATTER);
+const readAgentTier = (request: { readonly within: string; readonly text: string }): Result<Tier | null, string> => {
+  const frontmatter = stripBom(request.text).match(FRONTMATTER);
   if (!frontmatter) return refused(`${request.within}: agent .md has no YAML frontmatter block.`);
   const authored = frontmatter[1]?.match(/^tier:\s*(\S+)\s*$/m)?.[1];
   if (authored === undefined) return accepted(null);
@@ -19,7 +19,7 @@ const readTier = (request: { readonly within: string; readonly text: string }): 
   return tier ? accepted(tier) : refused(`${request.within}: invalid agent tier ${JSON.stringify(authored)}.`);
 };
 
-const withoutKiroDisallowedTools = (request: { readonly within: string; readonly text: string }):
+const removeKiroDisallowedTools = (request: { readonly within: string; readonly text: string }):
   Result<string, string> => {
   const frontmatter = request.text.match(FRONTMATTER);
   if (!frontmatter?.[1]) return refused(`${request.within}: agent .md has no closed frontmatter block.`);
@@ -31,10 +31,10 @@ const withoutKiroDisallowedTools = (request: { readonly within: string; readonly
   return accepted(request.text.replace(frontmatter[0], () => `---\n${kept}\n---\n`));
 };
 
-const effectivePolicy = (request: PluginAgentModelPolicy & { readonly within: string; readonly tier: Tier }) =>
+const resolveAgentPolicy = (request: PluginAgentModelPolicy & { readonly within: string; readonly tier: Tier }) =>
   resolveModelPolicy(null, modelAgentName(request.within), request.tier, request.flavor, request.cap);
 
-const fieldsOf = (frontmatter: string): Readonly<Record<string, string>> => frontmatter.split(/\r?\n/)
+const parseFrontmatterFields = (frontmatter: string): Readonly<Record<string, string>> => frontmatter.split(/\r?\n/)
   .reduce<{ readonly fields: Readonly<Record<string, string>>; readonly current: string | null }>((state, line) => {
     const entry = line.match(/^([A-Za-z_]+):\s*(.*)$/);
     if (entry?.[1] !== undefined) {
@@ -47,13 +47,13 @@ const fieldsOf = (frontmatter: string): Readonly<Record<string, string>> => fron
     return state;
   }, { fields: {}, current: null }).fields;
 
-const codexAgentToml = (request: PluginAgentModelPolicy & {
+const renderCodexAgentToml = (request: PluginAgentModelPolicy & {
   readonly within: string; readonly text: string; readonly tier: Tier | null;
 }): Result<string, string> => {
-  const raw = withoutBom(request.text);
+  const raw = stripBom(request.text);
   const frontmatter = raw.match(FRONTMATTER);
   if (!frontmatter) return refused(`${request.within}: plugin agent has no closed frontmatter block.`);
-  const fields = fieldsOf(frontmatter[1] ?? "");
+  const fields = parseFrontmatterFields(frontmatter[1] ?? "");
   const name = fields["name"]?.trim();
   if (!name) return refused(`${request.within}: plugin agent has no name: line.`);
   const description = (fields["description"] ?? "").replace(/\s+/g, " ").trim();
@@ -64,30 +64,30 @@ const codexAgentToml = (request: PluginAgentModelPolicy & {
     `description = ${JSON.stringify(description)}\n` +
     `developer_instructions = ${JSON.stringify(instructions)}\n`;
   return accepted(writeCodexAgentSurface(surface,
-    request.tier === null ? {} : effectivePolicy({ ...request, tier: request.tier })));
+    request.tier === null ? {} : resolveAgentPolicy({ ...request, tier: request.tier })));
 };
 
 export const createLegacyPluginAgentModels = (): PluginAgentModels => ({
   placeModel: (request) => {
-    const tier = readTier(request);
+    const tier = readAgentTier(request);
     if (!tier.ok || tier.value === null) return tier.ok ? accepted({ text: request.text, tier: null }) : tier;
     try {
-      const authored = request.flavor === "kiro" ? withoutKiroDisallowedTools(request) : accepted(request.text);
+      const authored = request.flavor === "kiro" ? removeKiroDisallowedTools(request) : accepted(request.text);
       if (!authored.ok) return authored;
-      return accepted({ tier: tier.value, text: writeMarkdownAgentSurface(withoutBom(authored.value),
-        effectivePolicy({ ...request, tier: tier.value }),
+      return accepted({ tier: tier.value, text: writeMarkdownAgentSurface(stripBom(authored.value),
+        resolveAgentPolicy({ ...request, tier: tier.value }),
         { effortKey: request.flavor === "opencode" ? "variant" : "effort" }) });
     } catch (error) {
-      return refused(`${request.within}: ${reasonOf(error)}`);
+      return refused(`${request.within}: ${describeFailure(error)}`);
     }
   },
   writeNativeAgent: (request) => {
     if (request.flavor !== "codex") return accepted(null);
     try {
-      const toml = codexAgentToml(request);
+      const toml = renderCodexAgentToml(request);
       return toml.ok ? accepted({ within: request.within.replace(/\.md$/, ".toml"), text: toml.value }) : toml;
     } catch (error) {
-      return refused(`${request.within}: ${reasonOf(error)}`);
+      return refused(`${request.within}: ${describeFailure(error)}`);
     }
   },
 });
