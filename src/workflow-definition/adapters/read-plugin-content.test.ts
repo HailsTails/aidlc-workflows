@@ -72,3 +72,17 @@ test("captured plugin rules retain phase layers and declared identity without so
       content: { kind: "text", text: "# Rules\n" } },
   ]);
 });
+test("a plugin's declared reference folder is reference material, and its other folders name agents", async () => {
+  const text = { kind: "text" as const, text: "# Notes\n" };
+  const knowledge = ["gate-notes/a.md", "metrics-agent/b.md"]
+    .map((within) => ({ within: accept(sourcePath(within)), content: text }));
+  const manifest = { within: accept(sourcePath(".aidlc-plugin/plugin.json")), content: { kind: "text" as const, text:
+    '{"name":"metrics","version":"1","description":"","aidlc":{"contributes":{},"referenceKnowledge":["gate-notes"]}}' } };
+
+  const reading = accept(await readPluginContent({ outliner, parser, capture: {
+    directory: "metrics", files: [], manifest, methodFiles: { ...methodFiles, knowledge } } }));
+
+  expect(reading.content.knowledge.map((document) => document.audience)).toEqual<unknown>([
+    { kind: "reference" }, { kind: "agent", agent: "metrics-agent" },
+  ]);
+});
