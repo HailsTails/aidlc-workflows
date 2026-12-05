@@ -95,7 +95,8 @@ shown above; VALIDATE, BUILD, and TEST reject alternatives such as
 optional doctor check, and the scripts behind its commands (`commands`, below).
 A unit test may sit beside its unit as `*.test.ts` or `*.spec.ts`, with its
 inputs under a `test-fixtures/` folder; the build leaves both out of every
-projection. Content tests stay in the plugin's top-level `tests/` directory.
+projection, and your own `bun test` runs them. Content tests stay in the
+plugin's top-level `tests/` directory.
 A `tests/`, `__tests__/` or `fixtures/` folder inside a content subtree is
 refused. Compose still drops files under `tools/tests/`, `tools/__tests__/`,
 or `tools/fixtures/`, plus co-located `*.test.ts` and `*.spec.ts` files, and
