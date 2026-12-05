@@ -34,13 +34,17 @@ test("quoted tool globs and invocation tokens keep the legacy replacement order"
 });
 
 test("intent creation and namespaced dispatcher calls land on their routes instead of doubling the namespace", () => {
-  expect(projectNativeInvocations({ host: identity, commands: routes(), text:
-    "bun .fixture/tools/aidlc-utility.ts intent-create --name x\nbun .fixture/tools/aidlc.ts engine stage status",
-  })).toBe("aidlc engine intent create --name x\naidlc engine stage status");
+  const text = "bun .fixture/tools/aidlc-utility.ts intent-create --name x\nbun .fixture/tools/aidlc.ts engine stage status";
+
+  const projected = projectNativeInvocations({ host: identity, commands: routes(), text });
+
+  expect(projected).toBe("aidlc engine intent create --name x\naidlc engine stage status");
 });
 
 test("a plugin text keeps its authored permissions prose when projected for native release", () => {
-  expect(projectNativeInvocations({ host: identity, commands: routes(),
-    text: "- **Permissions**: allow bun .fixture/tools/*\n{{TOOL_PREFIX}}doctor" }))
-    .toBe("- **Permissions**: allow bun .fixture/tools/*\naidlc engine doctor");
+  const text = "- **Permissions**: allow bun .fixture/tools/*\n{{TOOL_PREFIX}}doctor";
+
+  const projected = projectNativeInvocations({ host: identity, commands: routes(), text });
+
+  expect(projected).toBe("- **Permissions**: allow bun .fixture/tools/*\naidlc engine doctor");
 });

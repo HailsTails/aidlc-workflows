@@ -59,8 +59,10 @@ test("an unreadable file in the native tree refuses the emission", async () => {
   const readTree = mock<PluginNativeFiles["readTree"]>().mockResolvedValue(accepted({ files: [],
     unreadable: [{ within: "skills/a.md", code: "permission-denied" }] }));
 
-  expect(await projectPluginNativeInvocations({ files: { readTree, writeFile: writer() }, output, plugin, host: first,
-    commands: routes })).toEqual(refused({ kind: "plugin-emit-failed", plugin, host: first.distribution,
+  const projected = await projectPluginNativeInvocations({ files: { readTree, writeFile: writer() }, output, plugin,
+    host: first, commands: routes });
+
+  expect(projected).toEqual(refused({ kind: "plugin-emit-failed", plugin, host: first.distribution,
     reason: "skills/a.md could not be read (permission-denied)." }));
 });
 
@@ -68,9 +70,13 @@ test("a rewritten file that cannot be written refuses the emission", async () =>
   const writeFile = mock<PluginNativeFiles["writeFile"]>()
     .mockResolvedValue(refused({ kind: "unwritable", code: "permission-denied" }));
 
-  expect(await projectPluginNativeInvocations({ files: { readTree: treeOf({ "a.md": "bun .first/tools/aidlc.ts" }),
-    writeFile }, output, plugin, host: first, commands: routes })).toEqual(refused({ kind: "plugin-emit-failed",
-    plugin, host: first.distribution, reason: "A native plugin file could not be written (permission-denied)." }));
+  const readTree = treeOf({ "a.md": "bun .first/tools/aidlc.ts" });
+
+  const projected = await projectPluginNativeInvocations({ files: { readTree, writeFile }, output, plugin,
+    host: first, commands: routes });
+
+  expect(projected).toEqual(refused({ kind: "plugin-emit-failed", plugin, host: first.distribution,
+    reason: "A native plugin file could not be written (permission-denied)." }));
 });
 
 test("a plugin sensor whose tool ships beside it keeps its command, and one without its tool is refused", async () => {
@@ -84,5 +90,18 @@ test("a plugin sensor whose tool ships beside it keeps its command, and one with
     host: first, commands });
 
   expect(projected).toEqual(refused({ kind: "plugin-emit-failed", plugin, host: first.distribution,
-    reason: "Native invocation projection failed:\nsensors/aidlc-orphan.md: sensors/aidlc-orphan.md: unresolvable" }));
+    reason: "Native invocation projection failed:\nsensors/aidlc-orphan.md: unresolvable" }));
+});
+
+test("only the shipped sensor's own command line is set aside, not a longer command that starts with it", async () => {
+  const commands: NativeCommandRoutes = { ...routes,
+    unresolvable: ({ file, text }) => text.includes("sensor-") ? [`${file}: unresolvable`] : [] };
+  const readTree = treeOf({ "tools/aidlc-sensor-coverage.ts": "",
+    "sensors/aidlc-coverage.md": "---\ncommand: bun .first/tools/aidlc-sensor-coverage-extra.ts\n---\n" });
+
+  const projected = await projectPluginNativeInvocations({ files: { readTree, writeFile: writer() }, output, plugin,
+    host: first, commands });
+
+  expect(projected).toEqual(refused({ kind: "plugin-emit-failed", plugin, host: first.distribution,
+    reason: "Native invocation projection failed:\nsensors/aidlc-coverage.md: unresolvable" }));
 });

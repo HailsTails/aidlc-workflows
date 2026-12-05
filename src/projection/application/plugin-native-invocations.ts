@@ -5,7 +5,7 @@ import { accepted, refused, type Result } from "../../kernel/result.ts";
 import type { PluginId } from "../../workflow-definition/domain/identities.ts";
 import { projectNativeInvocations } from "../domain/legacy-native-source.ts";
 import type { NativeCommandRoutes } from "../domain/native-command.ts";
-import { nativeInvocationLeftovers } from "../domain/native-leftovers.ts";
+import { escapeRegExp, nativeInvocationLeftovers } from "../domain/native-leftovers.ts";
 import type { ProjectionRefusal } from "../domain/projection.ts";
 
 export type PluginNativeFiles = Pick<FileSystem, "readTree" | "writeFile">;
@@ -19,8 +19,9 @@ const shippedSensorCommands = (request: {
   const [, root, id] = /^(?:(.*)\/)?sensors\/aidlc-([a-z0-9-]+)\.md$/.exec(request.path) ?? [];
   if (id === undefined) return [];
   const tool = `${root === undefined ? "" : `${root}/`}tools/aidlc-sensor-${id}.ts`;
-  const command = `command: ${request.commands.trusted(`sensor-${id}`)}`;
-  return request.present.has(tool) && request.text.includes(command) ? [command] : [];
+  const command = escapeRegExp(`command: ${request.commands.trusted(`sensor-${id}`)}`);
+  const line = new RegExp(String.raw`^${command}\r?\n`, "m").exec(request.text)?.[0];
+  return request.present.has(tool) && line !== undefined ? [line] : [];
 };
 
 const decodeText = (content: FileContent): string => content.kind === "text" ? content.text
@@ -48,7 +49,7 @@ export const projectPluginNativeInvocations = async (request: {
   const leftovers = projected.flatMap((file) => nativeInvocationLeftovers({ path: file.path, text: file.text,
     directory: request.host.directory, routes: request.commands,
     generated: shippedSensorCommands({ path: file.path, text: file.text, commands: request.commands, present }) })
-    .map((reason) => `${file.path}: ${reason}`));
+    .map((reason) => reason.startsWith(`${file.path}:`) ? reason : `${file.path}: ${reason}`));
   if (leftovers.length > 0) return failure(`Native invocation projection failed:\n${leftovers.join("\n")}`);
   const writes = await Promise.all(projected.filter((file) => file.text !== file.authored).map((file) =>
     request.files.writeFile({ file: new URL(file.path.split("/").map(encodeURIComponent).join("/"), request.output),

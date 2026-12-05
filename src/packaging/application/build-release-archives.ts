@@ -2,7 +2,7 @@ import type { HostIdentity } from "../../kernel/host.ts";
 import type { FrameworkVersion } from "../../kernel/values.ts";
 import { accepted, refused, type Result } from "../../kernel/result.ts";
 import type { ArchiveFile, PackagingRefusal } from "../domain/artifact.ts";
-import type { Payload } from "../domain/payload.ts";
+import type { Channel, Payload } from "../domain/payload.ts";
 import type { ReleaseArchives } from "../domain/release-archives.ts";
 import type { BuildPackaging, DistributionPayloads, DistributionBuildFailure } from "./ports.ts";
 import type { BuildReleaseArtifact } from "./use-cases.ts";
@@ -43,7 +43,7 @@ export const createBuildReleaseArchives = <PreparationFailure>(ports: {
     readonly readPlugins: (root: URL) => Promise<Result<readonly ArchiveFile[], readonly PackagingRefusal[]>>;
   };
 }) => async (release: {
-  readonly pluginTrees: URL; readonly names: { readonly runtime: string; readonly copyRuntime: string };
+  readonly pluginTrees: Readonly<Record<Channel, URL>>; readonly names: { readonly runtime: string; readonly copyRuntime: string };
   readonly stampedAs: FrameworkVersion;
 }): Promise<Result<ReleaseArchives, readonly (DistributionBuildFailure | PreparationFailure)[]>> => {
   if (!ports.version.ok) return refused([ports.version.refusal]);
@@ -55,12 +55,14 @@ export const createBuildReleaseArchives = <PreparationFailure>(ports: {
   const pairs = await releasePayloads({ hosts: ports.hosts, preparation: prepared.value, root: ports.root });
   if (!pairs.ok) return pairs;
   const artifacts = ports.artifacts();
-  const additions = await artifacts.readPlugins(release.pluginTrees);
-  if (!additions.ok) return additions;
+  const nativePlugins = await artifacts.readPlugins(release.pluginTrees.native);
+  if (!nativePlugins.ok) return nativePlugins;
+  const copyPlugins = await artifacts.readPlugins(release.pluginTrees.copy);
+  if (!copyPlugins.ok) return copyPlugins;
   const runtime = await artifacts.build({ name: release.names.runtime, format: "tar.gz", payloads: pairs.value.natives,
-    additions: additions.value });
+    additions: nativePlugins.value });
   if (!runtime.ok) return runtime;
   const copyRuntime = await artifacts.build({ name: release.names.copyRuntime, format: "tar.gz", payloads: pairs.value.copies,
-    additions: additions.value });
+    additions: copyPlugins.value });
   return copyRuntime.ok ? accepted({ runtime: runtime.value, copyRuntime: copyRuntime.value }) : copyRuntime;
 };

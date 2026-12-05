@@ -2,7 +2,8 @@ import { expect, mock, test } from "bun:test";
 import { accepted, refused, type Result } from "../../kernel/result.ts";
 import type { HostIdentity } from "../../kernel/host.ts";
 import { hash, host, version } from "../../kernel/fixtures/values.fixture.ts";
-import type { ReleaseArtifact } from "../domain/artifact.ts";
+import { brand } from "../../kernel/brand.ts";
+import type { ArchiveEntry, ArchiveFile, ReleaseArtifact } from "../domain/artifact.ts";
 import type { Payload } from "../domain/payload.ts";
 import { claudeCopyPayloadFixture } from "../fixtures/claude-payload.fixture.ts";
 import type { DistributionPayloads, DistributionBuildFailure } from "./ports.ts";
@@ -22,7 +23,7 @@ const runtime: ReleaseArtifact = { name: "runtime.tar.gz", format: "tar.gz", cha
   version: version("2.12.0"), distributions: [alpha.distribution, zeta.distribution],
   digest: hash("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), entries: [] };
 const copyRuntime: ReleaseArtifact = { ...runtime, name: "copy.tar.gz", channel: "copy" };
-const request = { pluginTrees: new URL("file:///plugins/"),
+const request = { pluginTrees: { copy: new URL("file:///plugins/"), native: new URL("file:///release-plugins/") },
   names: { runtime: "runtime.tar.gz", copyRuntime: "copy.tar.gz" }, stampedAs: version("2.12.0") };
 
 const fixture = (capturedVersion: ReleasePorts["version"] = accepted(version("2.12.0"))) => {
@@ -83,13 +84,13 @@ test("release hosts sort before sequential capture-copy-native pairs with the ex
   expect(current.payloadsFor.mock.invocationCallOrder[1]).toBeLessThan(current.payloads.mock.invocationCallOrder[2] ?? -1);
 });
 
-test("all pairs complete before the plugin tree is read once and native archive precedes copy archive", async () => {
+test("all pairs complete before each channel's plugin tree is read once and native archive precedes copy archive",
+  async () => {
   const current = fixture();
   expect(await current.release(request)).toEqual(accepted({ runtime, copyRuntime }));
   expect(current.artifacts).toHaveBeenCalledTimes(1);
   expect(current.artifacts).toHaveBeenCalledWith();
-  expect(current.readPlugins).toHaveBeenCalledTimes(1);
-  expect(current.readPlugins).toHaveBeenCalledWith(request.pluginTrees);
+  expect(current.readPlugins.mock.calls).toEqual([[request.pluginTrees.native], [request.pluginTrees.copy]]);
   expect(current.payloads.mock.invocationCallOrder[3]).toBeLessThan(current.artifacts.mock.invocationCallOrder[0] ?? -1);
   expect(current.readPlugins.mock.invocationCallOrder[0]).toBeLessThan(current.build.mock.invocationCallOrder[0] ?? -1);
   expect(current.build).toHaveBeenNthCalledWith(1, { name: "runtime.tar.gz", format: "tar.gz",
@@ -154,4 +155,17 @@ test("unexpected preparation exceptions retain identity instead of becoming a fa
   current.prepare.mockRejectedValue(failure);
   await expect(current.release(request)).rejects.toBe(failure);
   expect(current.artifacts).not.toHaveBeenCalled();
+});
+
+test("each archive carries the plugin files of its own channel", async () => {
+  const current = fixture();
+  const pluginFile = (channel: string): ArchiveFile => ({ entry: brand<ArchiveEntry>(`plugins/rin/${channel}.md`),
+    content: { kind: "text", text: channel }, mode: "regular" });
+  current.readPlugins.mockImplementation(async (root) =>
+    accepted([pluginFile(root.href === request.pluginTrees.native.href ? "native" : "copy")]));
+
+  await current.release(request);
+
+  expect(current.build.mock.calls.map(([archive]) => [archive.name, archive.additions])).toEqual([
+    ["runtime.tar.gz", [pluginFile("native")]], ["copy.tar.gz", [pluginFile("copy")]]]);
 });

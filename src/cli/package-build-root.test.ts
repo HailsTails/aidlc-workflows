@@ -43,7 +43,8 @@ const yaml = createInMemoryYamlParser({ documents: {} });
 const terminal = createRecordingTerminal();
 const digester: ContentDigester = { hash: () => accepted(hash("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")) };
 const runnerFrames = new URL("file:///frames/");
-const releaseRequest = { archives: new URL("file:///archives/"), pluginTrees: new URL("file:///built-plugins/"),
+const releaseRequest = { archives: new URL("file:///archives/"), pluginTrees: { copy: new URL("file:///built-plugins/"),
+  native: new URL("file:///built-release-plugins/") },
   names: { runtime: "runtime.tar.gz", copyRuntime: "copy.tar.gz" }, stampedAs: version("0.0.0"), modelCap: null };
 const processRunner = createScriptedProcessRunner({ outcome: refused({
   kind: "not-started", reason: "No process expected",
@@ -136,7 +137,8 @@ test.each([null, "balanced"] as const)("release root pairs each copy payload wit
     "file:///core/hooks/nested/ignored.ts": "nested",
     "file:///core/tools/ignored.TS": "upper-case",
     "file:///core/tools/readme.md": "not an entrypoint",
-    "file:///built-plugins/.catalogue/catalogue.json": "catalogue" } });
+    "file:///built-plugins/.catalogue/catalogue.json": "catalogue",
+    "file:///built-release-plugins/.catalogue/native.json": "native catalogue" } });
   const root = createPackageBuildRoot({ hosts: [distributionMembers()],
     platform: { fileSystem, processRunner, yaml, digester, terminal }, outliner, sources, runnerFrames });
   const stampedAs = buildVersionFixture();
@@ -156,7 +158,7 @@ test.each([null, "balanced"] as const)("release root pairs each copy payload wit
   expect(buildPayload).toHaveBeenNthCalledWith(2, expect.objectContaining({ channel: "native", copy,
     modelCap, projectRoot: new URL("file:///dist-release/scratch"),
     tokens: expect.objectContaining({ ["HARNESS_DIR"]: ".scratch", ["INVOKE"]: "aidlc" }) }));
-  expect(built.runtime).toMatchObject({ version: stampedAs, channel: "native", entries: ["plugins/.catalogue/catalogue.json"] });
+  expect(built.runtime).toMatchObject({ version: stampedAs, channel: "native", entries: ["plugins/.catalogue/native.json"] });
   expect(built.copyRuntime).toMatchObject({ version: stampedAs, channel: "copy", entries: ["plugins/.catalogue/catalogue.json"] });
   expect(accept(await fileSystem.readFile({ file: new URL("runtime.tar.gz", releaseRequest.archives) })).kind).toBe("bytes");
   expect(accept(await fileSystem.readFile({ file: new URL("copy.tar.gz", releaseRequest.archives) })).kind).toBe("bytes");
