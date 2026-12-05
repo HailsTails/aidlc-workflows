@@ -15,7 +15,7 @@ export const claudeHostDistributionFixture: HostDistribution = {
     manifestDir: ".claude-plugin",
     marketplaceDir: ".claude-plugin",
     catalogue: "written",
-    installRoots: [".claude", ".mcp.json", "aidlc"], rulesFolder: null,
+    installRoots: [".claude", ".mcp.json", "aidlc"], rulesFolder: null, tierFlavor: "claude" as const,
   },
 };
 
@@ -45,7 +45,7 @@ export const kiroIdeHostDistributionFixture: HostDistribution = {
     manifestDir: ".kiro-plugin",
     marketplaceDir: ".kiro-plugin",
     catalogue: "none",
-    installRoots: [".kiro", "AGENTS.md", "aidlc"], rulesFolder: null,
+    installRoots: [".kiro", "AGENTS.md", "aidlc"], rulesFolder: null, tierFlavor: "claude" as const,
   },
 };
 
@@ -68,6 +68,6 @@ export const scratchHostDistributionFixture: HostDistribution = {
     manifestDir: ".scratch-plugin",
     marketplaceDir: ".scratch-plugin",
     catalogue: "written",
-    installRoots: [".scratch", "aidlc"], rulesFolder: null,
+    installRoots: [".scratch", "aidlc"], rulesFolder: null, tierFlavor: "claude" as const,
   },
 };

@@ -1,4 +1,4 @@
-import { claudeHostIdentity, CLAUDE_HOST_DATA } from "./host-data.ts";
+import { claudeHostIdentity, CLAUDE_HOST_DATA, CLAUDE_TIER_FLAVOR } from "./host-data.ts";
 import type { HostDistribution } from "../../packaging/domain/payload.ts";
 import { accepted, type Result } from "../../kernel/result.ts";
 import { contentHash, projectPath, type ContentHash, type KernelRefusal } from "../../kernel/values.ts";
@@ -69,6 +69,7 @@ export const claudeDistribution = (): Result<HostDistribution, KernelRefusal> =>
       format: "store", manifestDir: ".claude-plugin", marketplaceDir: ".claude-plugin", catalogue: "written",
       installRoots: [".claude", ".gitignore", ".mcp.json", "aidlc"],
       rulesFolder: CLAUDE_HOST_DATA.rulesFolder,
+      tierFlavor: CLAUDE_TIER_FLAVOR,
     },
   });
 };

@@ -8,7 +8,7 @@ import type { BuildPlugins, PluginsBuildRequest } from "../../../roots.ts";
 type BuildFailure = readonly (KernelRefusal | ProjectionRefusal)[];
 type PluginBuild = {
   readonly plugin: PluginsBuildRequest["plugins"][number]; readonly host: HostIdentity;
-  readonly output: URL; readonly boundary: URL;
+  readonly output: URL; readonly boundary: URL; readonly modelCap: PluginsBuildRequest["modelCap"];
 };
 
 export const createPluginBuilds = (ports: {
@@ -19,7 +19,7 @@ export const createPluginBuilds = (ports: {
 }): BuildPlugins => async (request) => {
   const builds = request.plugins.flatMap((plugin) => request.hosts.map((host) => ({ plugin, host,
     output: new URL(`plugins/${encodeURIComponent(plugin.directory)}/${host.distribution}/`, request.output),
-    boundary: request.boundary })));
+    boundary: request.boundary, modelCap: request.modelCap })));
   const emitted = await builds.reduce<Promise<Result<readonly URL[], BuildFailure>>>(async (pending, build) => {
     const previous = await pending;
     if (!previous.ok) return previous;

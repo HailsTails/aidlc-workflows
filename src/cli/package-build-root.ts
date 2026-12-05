@@ -211,7 +211,8 @@ const distributionBuild = (ports: {
       get directories() { return prepared?.plugins.plugins.map((plugin) => plugin.directory) ?? []; },
       build: async (request) => {
         if (!prepared) return unavailable();
-        const built = await ports.buildPlugins({ ...request, plugins: prepared.plugins.plugins });
+        const built = await ports.buildPlugins({ ...request, plugins: prepared.plugins.plugins,
+          modelCap: ports.reading.cap });
         return built.ok ? accepted(undefined) : built;
       },
     },
@@ -240,18 +241,19 @@ const packageRoutes = ({ root, request, projection, packaging, pluginsFor, build
     if (notice) request.platform.terminal.writeError(notice);
   };
 
-      const plugin = createPluginBuildRoute({ root, hosts: request.hosts.map((module) => module.host),
-      terminal: request.platform.terminal, workingDirectory: request.workingDirectory,
-      emit: async (plugin) => {
-        const emitted = await plugins.project({ ...plugin, boundary: plugin.output });
-        return emitted.ok ? accepted(undefined) : refused(emitted.refusal
-          .map((failure) => "reason" in failure ? failure.reason : JSON.stringify(failure)).join("\n"));
-      } });
-      return [{ ...plugin, run: async (argv) => {
-        announceModelCap({ terminal: request.platform.terminal,
-          reading: resolveModelCap(argv.includes("--check") ? "check" : "build") });
+      const pluginRoute = (reading: ModelCapReading) => createPluginBuildRoute({ root,
+        hosts: request.hosts.map((module) => module.host),
+        terminal: request.platform.terminal, workingDirectory: request.workingDirectory,
+        emit: async (plugin) => {
+          const emitted = await plugins.project({ ...plugin, boundary: plugin.output, modelCap: reading.cap });
+          return emitted.ok ? accepted(undefined) : refused(emitted.refusal
+            .map((failure) => "reason" in failure ? failure.reason : JSON.stringify(failure)).join("\n"));
+        } });
+      return [{ verb: ["plugin", "build"], run: async (argv) => {
+        const reading = resolveModelCap(argv.includes("--check") ? "check" : "build");
+        announceModelCap({ terminal: request.platform.terminal, reading });
         announceVersion();
-        return plugin.run(argv);
+        return pluginRoute(reading).run(argv);
       } }, ...hostRoutes(request, projection), createBuildRoute({
         hosts: request.hosts.map((module) => module.host), refusals: HOST_BUILD_REFUSALS,
         terminal: request.platform.terminal,
@@ -289,7 +291,7 @@ export const createPackageBuildRoot: CreatePackageBuildRoot = (request) => {
     copyEraSource: new URL("../scripts/copy-era-files.json", request.sources.core) });
   let core: MethodReading<CoreBuild> | undefined;
   const plugins = createPluginBuildSession({ sources: request.sources.plugins, projector: projection.plugins,
-    documentFiles: request.platform.fileSystem,
+    documentFiles: request.platform.fileSystem, agentModels: projection.pluginAgentModels,
     commands: projection.nativeCommands,
     loadMethod: ({ core: loaded }) => loading.loadPlugins({ core: loaded, pluginsRoot: request.sources.plugins }),
     readTarget: ({ host }) => {

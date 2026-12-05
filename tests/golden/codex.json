@@ -918,6 +918,7 @@
     "dist/plugins/test-pro/codex/.aidlc-plugin/plugin.json": "8ada5f811e5efd0303e50fb87cac9d643b72a79c8d168f42f13242f17dbc660c",
     "dist/plugins/test-pro/codex/.codex-plugin/plugin.json": "1928a0c9f07250e43e79bb1782d83d1b46b48fbc60d5b9e2c1581da90e288360",
     "dist/plugins/test-pro/codex/agents/test-pro-metrics-agent.md": "5aa88f2fd1b730d15054fb9bac345c4397f0b7c583dc647a6a0215ce9eed91dd",
+    "dist/plugins/test-pro/codex/agents/test-pro-metrics-agent.toml": "6e7cfdc925f5147329f934a90b9cdbe6eaa35e46153dcce32f8bcd3bd0b43640",
     "dist/plugins/test-pro/codex/contributions/agents/aidlc-quality-agent.md": "c3c9993102391c8d13851c5217ad9e1e9935c104100ca794732ce39716610efb",
     "dist/plugins/test-pro/codex/contributions/construction/build-and-test.md": "e729667b2f2d389651c98a41f587a622001c30e70f95871b893432c23545d8e3",
     "dist/plugins/test-pro/codex/contributions/construction/nfr-design.md": "a3d1d221a066f4ec8a01c5d28eeb907464669d5a3edeeb4bf03bce5672d93c58",

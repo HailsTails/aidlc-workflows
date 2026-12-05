@@ -1,4 +1,4 @@
-import { CODEX_HOST_DATA } from "./host-data.ts";
+import { CODEX_HOST_DATA, CODEX_TIER_FLAVOR } from "./host-data.ts";
 import type { HostDistribution } from "../../packaging/domain/payload.ts";
 import { accepted, type Result } from "../../kernel/result.ts";
 import { contentHash, projectPath, type ContentHash, type KernelRefusal } from "../../kernel/values.ts";
@@ -87,6 +87,7 @@ export const codexDistribution = (): Result<HostDistribution, KernelRefusal> => 
       format: "store", manifestDir: ".codex-plugin", marketplaceDir: ".agents/plugins", catalogue: "written",
       installRoots: [".agents", ".codex", ".gitignore", "AGENTS.md", "aidlc"],
       rulesFolder: CODEX_HOST_DATA.rulesFolder,
+      tierFlavor: CODEX_TIER_FLAVOR,
     },
   });
 };

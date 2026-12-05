@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bindPluginDocument } from "./plugin-document.ts";
+import { bindPluginDocument, isPluginAgentDocument } from "./plugin-document.ts";
 
 const commands = { ["INVOKE"]: "bun .kiro/tools/aidlc.ts", ["TOOL_PREFIX"]: "bun .kiro/tools/",
   ["TRUSTED_NAMESPACE"]: "aidlc" };
@@ -27,4 +27,14 @@ test("a plugin's own tokens take the values the plugin declares", () => {
     host: { directory: ".claude", rulesFolder: null, commands }, pluginTokens: { "{{OPERATOR}}": "the operator" } });
 
   expect(bound).toBe("Ask the operator to merge.");
+});
+
+test.each([
+  { within: "agents/rin-x-agent.md", agent: true },
+  { within: ".kiro/aidlc-plugins/aidlc-rin/agents/rin-x-agent.md", agent: true },
+  { within: "contributions/agents/aidlc-quality-agent.md", agent: false },
+  { within: "agents/notes.md", agent: false },
+  { within: "stages/rin-x-agent.md", agent: false },
+])("$within is an agent document: $agent", ({ within, agent }) => {
+  expect(isPluginAgentDocument(within)).toBe(agent);
 });

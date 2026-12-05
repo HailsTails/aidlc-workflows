@@ -12,7 +12,7 @@ const alpha = host({ name: "alpha", directory: ".alpha" });
 const alphaLast = host({ name: "alpha", directory: ".alpha-last" });
 const zeta = host({ name: "zeta", directory: ".zeta" });
 const target = { format: "test", manifestDir: ".test-plugin", marketplaceDir: ".test-marketplace",
-  catalogue: "none" as const, installRoots: [], rulesFolder: null };
+  catalogue: "none" as const, installRoots: [], rulesFolder: null, tierFlavor: "claude" as const };
 const templates = [{ path: source("nested/template.bin"),
   content: { kind: "bytes" as const, bytes: new Uint8Array([0, 255, 13, 10]) } }];
 const folder = new URL("file:///templates/");

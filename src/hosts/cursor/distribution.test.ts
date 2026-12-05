@@ -49,7 +49,7 @@ test("Cursor declares the exact roots, prior shapes, listing and plugin distribu
     },
     plugin: {
       format: "cursor", manifestDir: ".cursor-plugin", marketplaceDir: ".cursor-plugin", catalogue: "written",
-      installRoots: [".cursor", ".gitignore", "AGENTS.md", "aidlc", "install.ts"], rulesFolder: null,
+      installRoots: [".cursor", ".gitignore", "AGENTS.md", "aidlc", "install.ts"], rulesFolder: null, tierFlavor: "cursor",
     },
   }));
 });

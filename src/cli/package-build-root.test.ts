@@ -1012,7 +1012,7 @@ test("bulk plugin builds refuse before emission when no plugin Method was loaded
   const root = createPackageBuildRoot({ hosts: [distributionMembers()],
     platform: { fileSystem: createInMemoryFileSystem({ files: {} }), processRunner, yaml, digester, terminal },
     outliner, sources, runnerFrames });
-  expect(await root.buildPlugins({ plugins: [], hosts: [], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/") }))
+  expect(await root.buildPlugins({ plugins: [], hosts: [], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/"), modelCap: null }))
     .toEqual(refused([{ kind: "render-failed", concept: "host-data", name: "plugin-build",
       reason: "Load the plugin Method before building its projections." }]));
 });
@@ -1029,7 +1029,7 @@ test("the real root binds its loaded plugin session to the injected projector an
   accept(await root.loadPlugins({ core }));
   const plugin = { plugin: accept(pluginId("test-pro")), directory: "test-pro", tokens: NO_PLUGIN_TOKENS };
   expect(await root.buildPlugins({ plugins: [plugin], hosts: [SCRATCH_HOST],
-    output: new URL("file:///output/"), boundary: new URL("file:///boundary/") })).toEqual(accepted({
+    output: new URL("file:///output/"), boundary: new URL("file:///boundary/"), modelCap: null })).toEqual(accepted({
       emitted: [new URL("file:///output/plugins/test-pro/scratch/")],
       catalogues: [".scratch-plugin/marketplace.json"],
     }));
@@ -1057,7 +1057,7 @@ test("bulk plugin builds preserve the distribution reader's KernelRefusal before
   accept(await root.loadPlugins({ core }));
   expect(await root.buildPlugins({ plugins: [{ plugin: accept(pluginId("test-pro")), directory: "test-pro",
     tokens: NO_PLUGIN_TOKENS }],
-    hosts: [SCRATCH_HOST], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/") }))
+    hosts: [SCRATCH_HOST], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/"), modelCap: null }))
     .toEqual(refused([{ kind: "invalid-path", base: "project", raw: "../outside" }]));
   expect(terminal.output()).toEqual([]);
 });

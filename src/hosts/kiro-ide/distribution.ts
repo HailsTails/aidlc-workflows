@@ -1,4 +1,4 @@
-import { KIRO_IDE_HOST_DATA } from "./host-data.ts";
+import { KIRO_IDE_HOST_DATA, KIRO_IDE_TIER_FLAVOR } from "./host-data.ts";
 import type { DelegateShellFacts } from "../../projection/application/ports/delegate-shell.ts";
 import { copyChannelDelegateShellDeny, nativeDelegateShellDeny, riskyFormDenyLines, shellDenyLines }
   from "./projection/delegate-shell-deny.ts";
@@ -148,6 +148,7 @@ export const kiroIdeDistribution = ({ delegateShellFacts, permissionsLine }: {
       format: "kiro-ide", manifestDir: ".kiro-plugin", marketplaceDir: ".kiro-plugin", catalogue: "none",
       installRoots: [".gitignore", ".kiro", "AGENTS.md", "aidlc"],
       rulesFolder: KIRO_IDE_HOST_DATA.rulesFolder,
+      tierFlavor: KIRO_IDE_TIER_FLAVOR,
     },
   });
 };
