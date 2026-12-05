@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "group": "plugin-marketplaces",
   "files": {
-    "dist/plugins/.agents/plugins/marketplace.json": "1fb8902d4ee55f08c989f5e7a6851822c188a851d3943dc3a7fa40ec4325e703",
-    "dist/plugins/.claude-plugin/marketplace.json": "1db23a82dcebc6582e133fc52dffeea111147e52f3d00447337bba1c2d07e7d1",
-    "dist/plugins/.cursor-plugin/marketplace.json": "591d7e16339f64409ddc162761936871cd19bf2d0a80e27305112e89a87ab47c",
-    "dist/plugins/.plugin/marketplace.json": "702faf0fa01f1636b177e4a1af33ed3fc74e2c6bc113e1b3448c0f4ac4aed058"
+    "dist/plugins/.agents/plugins/marketplace.json": "3bc820a438f85fbcd4859d1637b35d4443b04a3ce78f54335096f2fa0790cd6b",
+    "dist/plugins/.claude-plugin/marketplace.json": "5f490435f5cd8e1b99f0b06022751b8ac54925e08fa585fdff3fb783cbd0da0e",
+    "dist/plugins/.cursor-plugin/marketplace.json": "1835ac457a780632f7047af02928687b653d35c9194a3db0491cc80fa23e1a04",
+    "dist/plugins/.plugin/marketplace.json": "3fb7c067b6abc7ef87a9d59f9e98b8457ccc208adc057d0a9ea0cd3660268e49"
   }
 }
