@@ -74,7 +74,6 @@ const READABLE_STAGES = [
   },
   { shape: "the unit kinds each artifact is produced for", text: FUNCTIONAL_DESIGN },
   { shape: "a numbered plugin stage with a composer prior", text: PLUGIN_STAGE },
-  { shape: "a stage nobody answers", text: `{${VALID_STAGE_FIELDS}, "approval_mode": "autonomous" }` },
 ];
 
 const STAGE_BASICS = `
@@ -129,6 +128,8 @@ const REFUSED_STAGES = [
   },
 ];
 
+const AUTONOMOUS_STAGE = `{${VALID_STAGE_FIELDS}, "approval_mode": "autonomous" }`;
+
 const RESERVED_KEYS = `{
   "retry": "loop driver", "on_failure": "loop driver",
   "timeout": "sensor binding", "blocks_on": "construction worktrees"
@@ -137,6 +138,10 @@ const RESERVED_KEYS = `{
 describe("StageFileSchema", () => {
   test.each(READABLE_STAGES)("reads $shape", ({ text }) => {
     expect(StageFileSchema.parse(JSON.parse(text))).toEqual(JSON.parse(text));
+  });
+
+  test("reads a stage nobody answers", () => {
+    expect(StageFileSchema.parse(JSON.parse(AUTONOMOUS_STAGE))).toEqual(JSON.parse(AUTONOMOUS_STAGE));
   });
 
   test.each(REFUSED_STAGES)("refuses $shape", ({ text, issues }) => {
