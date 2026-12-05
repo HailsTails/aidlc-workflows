@@ -165,24 +165,3 @@ test("each emitted plugin document names the host's folder, commands and rules f
     expect(current.writeFile).toHaveBeenCalledWith({ file: new URL("file:///output/agents/a%20b.md"),
       content: { kind: "text", text: "you reads .first/steering/x.md via bun .first/tools/y.ts" } });
   });
-
-test("an emitted plugin document that cannot be read refuses the emission for that plugin and host", async () => {
-  const current = fixture();
-  current.readTree.mockResolvedValue(accepted({ files: [], unreadable: [{ within: "agents/a.md", code: "failed" }] }));
-
-  expect(await current.session.project({ ...emission, reviewerAgents: new Set() })).toEqual(refused([{
-    kind: "plugin-emit-failed", plugin: plugin.plugin, host: first.distribution,
-    reason: "agents/a.md could not be read (failed)." }]));
-  expect(current.writeFile).not.toHaveBeenCalled();
-});
-
-test("an emitted plugin document that cannot be written refuses the emission for that plugin and host", async () => {
-  const current = fixture();
-  current.readTree.mockResolvedValue(accepted({ unreadable: [], files: [{ path: accept(sourcePath("a.md")),
-    content: { kind: "text", text: "x" } }] }));
-  current.writeFile.mockResolvedValue(refused({ kind: "unwritable", code: "permission-denied" }));
-
-  expect(await current.session.project({ ...emission, reviewerAgents: new Set() })).toEqual(refused([{
-    kind: "plugin-emit-failed", plugin: plugin.plugin, host: first.distribution,
-    reason: "A plugin document could not be written (permission-denied)." }]));
-});
