@@ -418,3 +418,74 @@ Internal orchestrator/state children reuse the existing `hookChildEnv` owner for
 ## Explicit-root selection ownership
 
 Selection and sync share the existing validated operation inventory boundary. A bound local plugin can be selected before its first composition even when the ordinary Codex user config exists. This remains `current-root-only`: it does not establish a complete host inventory or authorize missing-plugin pruning. Disabled host identities remain disabled, and ambiguous host or explicit-root identities are excluded. No user config, cache registration or trust permission is changed.
+
+## Bucket A and bucket B allocation (2026-12-05)
+
+Helen decided on 2026-11-16 that Rin's drift re-lands on the rebuild in two
+buckets. **Bucket A** is build side: it lands on `rebuild/foundation` before
+phase 2, through the Method's contribution reader
+(`src/workflow-definition`), a host adapter (`src/hosts/<host>`) or
+Packaging (`src/packaging`). **Bucket B** is runtime: it re-lands through
+phase 2's seams once the runtime owners leave `core/tools/` and
+`core/hooks/`. Freeze hotfixes cut from old `main` join bucket B.
+
+This table tags every entry above. It doesn't change any entry's disposition,
+evidence or retirement condition. Where an entry has a build half and a
+runtime half, each half is tagged on its own. The foundation compared is the
+phase 1 seal `ecbaf43a7dca867cf8c26d5915f99d9dce567221` (tag
+`phase1-complete-20261124`), built on upstream
+`d5a4aaecbda47283705314bf1ceb908271cef80b`.
+
+**Upstream at that base already contains** `7a61fa7b` (this register's
+comparison pin), `fdcdd894` (#2241, the Codex runner root) and `4f815ffe`
+(#2279, the session transport backport). Those two entries are marked
+"upstream at base". They still need the acceptance checks their own sections
+name before they're closed.
+
+<!-- markdownlint-disable MD013 -->
+
+| Entry | Bucket | Lands in | Note |
+| --- | --- | --- | --- |
+| Repository automation | Neither | Fork repository policy | Not installed output. Stays with the fork's `.github`. |
+| `plugins/rin` content: stages, scopes, rules, lenses, agents, knowledge, sensors, plugin tools | A | Method contribution reader (`src/workflow-definition/adapters/read-plugin-content.ts`, `read-contribution.ts`) | The plugin itself. Proved by the Rin plugin golden. |
+| Rin scope policy (`guard_policy: strict`) | A | Plugin scopes through the contribution reader | Authored in `plugins/rin` scopes. Resolution of the default stays upstream's. |
+| CD-46 sensor transport and baseline membership | A | Plugin tool content | A Rin plugin tool. It ships with the plugin, with no core seam. |
+| Consumer overlays | B | Installation | Named in the brief as bucket B. |
+| 22 (compatible open-workflow refresh) | B | Installation and Execution | Named in the brief as bucket B. |
+| 1 (selection honours parked workflows) | B | Execution | `aidlc-utility.ts` runtime. |
+| 2, 3, 3a (implementation evidence) | B | Execution | `aidlc-state.ts`, `aidlc-graph.ts`. |
+| 4, U1 (authored topology, no generated seed) | A and B | A: the Method's stage graph compile. B: the runtime graph loader | Build half: check the Method compiles plugin topology from authored frontmatter. Runtime half retires with P2.1 #2 to #4. |
+| 5 (per-stage `approval_mode`) | B | Execution | Named in the brief as bucket B (autonomy). The Method must carry the field through unchanged; the golden checks that. |
+| 6, U6 (plugin tiers, document transforms, tokens, bootstrap collision refusal) | A | Workflow Definition participation, Projection, Packaging | Named in the brief as bucket A (models and effort). |
+| U8, U9 (Codex native TOML agents) | A and B | A: Codex adapter (`src/hosts/codex/projection`). B: install-order validation at compose | Named in the brief as bucket A (native agent rendering). |
+| Codex plugin runner skill root | A, upstream at base | Codex adapter and plugin compose template | `fdcdd894` is in the base. Run the ordinary compose and runner checks the section names before retiring. |
+| N1 to N6, U2, U4 (plugin hook registration) | A and B | A: host adapters' settings and hooks rendering. B: selected-plugin compose ownership | Named in the brief as bucket B (native hooks). Only the build-time registration emission is A. |
+| N3b (Codex trust entries) | A and B | A: Codex adapter (`src/hosts/codex/trust-route.ts`). B: install-time trust seed | |
+| 7, U3 (invoking checkout) | B | Execution and host hook adapters | Named in the brief as bucket B (rooting). |
+| 8 (forward-only task sync) | B | Execution | |
+| 10, 11 (reviewer refusal text, tree binding) | B | Execution | Named in the brief as bucket B (review authority). |
+| 12 (staged payload swap) | A | Packaging (`src/packaging/application/package-distributions.ts`) | Build side, in `scripts/package.ts` on old `main`. |
+| 13 (recovered rejection rows) | B | Execution | Review accounting. |
+| Review recovery accounting | B | Execution | Named in the brief as bucket B. |
+| Source identity | B | Execution | |
+| 15 (mob writing) | B | Execution and ensemble protocol | Named in the brief as bucket B. |
+| 16 (steering dedupe) | B | Execution | Steering and directive tools. |
+| 17, 18, 19 (locks, lazy FFI) | B | Execution and kernel | |
+| 20, 21 (sensor writer notices) | B | Execution and host hook adapters | |
+| Packaging cost (bundled compiler API) | A | Packaging | Build side. |
+| U5a (narrow Claude permissions) | A | Claude adapter (`src/hosts/claude/projection/settings-renderer.ts`) | |
+| 6b (Claude model pins) | A | Workflow Definition participation and host adapters | Named in the brief as bucket A (models and effort). |
+| U7 model choice (Codex) | A | Codex adapter | Models and effort. |
+| OpenCode role policy | A | OpenCode adapter | Models and effort. |
+| Promotion rebuild adapter | B, with an A half | B: the Rin promotion wrapper. A: Packaging's runtime companion emitter | The wrapper calls the runtime rebuild. The shared companion emitter is build side. |
+| Consumer lint script | B | Execution (sensor) | `core/tools/aidlc-sensor-linter.ts` runtime. |
+| Codex copied-tool argv allowlist | A and B | A: Codex adapter rules rendering. B: plugin sync rule ownership | |
+| Sensor customization adoption | B | Installation | Composer and refresh. |
+| Validated session transport backport | B, upstream at base | None | `4f815ffe` is in the base, so foundation already has it. Retire once confirmed at the consumer pin. |
+| Explicit-root selection ownership | B | Installation | |
+| Retired and consumer-only rows | Neither | | Already retired, or kept in the Rin consumer. |
+
+<!-- markdownlint-enable MD013 -->
+
+The bucket B list starts as every B row above. Each freeze hotfix is added as
+a new row tagged B.
