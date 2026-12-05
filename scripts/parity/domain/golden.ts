@@ -73,3 +73,15 @@ export const goldenGroupOf = (request: {
   }
   return isPluginTree ? PLUGIN_MARKETPLACE_GROUP : undefined;
 };
+
+export const RIN_PLUGIN = "rin";
+
+export const rinPluginGroupOf = (request: {
+  readonly path: string;
+  readonly harnesses: readonly string[];
+}): string | undefined => {
+  const [root, plugins, name, host] = request.path.split("/");
+  const isOutputRoot = root === "dist" || root === "dist-release";
+  const isRinPlugin = isOutputRoot && plugins === "plugins" && name === RIN_PLUGIN;
+  return isRinPlugin && host !== undefined && request.harnesses.includes(host) ? host : undefined;
+};

@@ -1,13 +1,17 @@
 import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { goldenGroupOf, type GoldenManifest, type GoldenSet } from "../domain/golden.ts";
+import type { GoldenManifest, GoldenSet } from "../domain/golden.ts";
 import type { GoldenSource, GoldenStore, Workspace } from "../application/ports.ts";
 
 export type GoldenLayout = {
   readonly root: string;
   readonly outputRoots: readonly string[];
   readonly harnesses: () => readonly string[];
+  readonly groupOf: (request: {
+    readonly path: string;
+    readonly harnesses: readonly string[];
+  }) => string | undefined;
   readonly storeDirectory: string;
 };
 
@@ -41,7 +45,7 @@ export const goldenSource = (layout: GoldenLayout): GoldenSource => ({
     const grouped: Record<string, (readonly [string, string])[]> = {};
     const paths = layout.outputRoots.flatMap((directory) => filesUnder(layout.root, directory));
     for (const path of paths) {
-      const group = goldenGroupOf({ path, harnesses });
+      const group = layout.groupOf({ path, harnesses });
       if (group !== undefined) {
         grouped[group] = [...(grouped[group] ?? []), [path, sha256(layout.root, path)]];
       }

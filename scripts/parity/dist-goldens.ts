@@ -3,6 +3,7 @@ import { fileWorkspace } from "./adapters/file-workspace.ts";
 import { goldenSource, goldenStore, type GoldenLayout } from "./adapters/golden-files.ts";
 import { goldensCheck, updateGoldens, type GoldensDependencies } from "./application/goldens-check.ts";
 import { discoveredHarnesses } from "./application/harness-discovery.ts";
+import { goldenGroupOf } from "./domain/golden.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/[\\/]$/, "");
 
@@ -21,6 +22,7 @@ const layout: GoldenLayout = {
   root: ROOT,
   outputRoots: ["dist", "dist-release"],
   harnesses: () => discoveredHarnesses(workspace),
+  groupOf: goldenGroupOf,
   storeDirectory: "tests/golden",
 };
 
