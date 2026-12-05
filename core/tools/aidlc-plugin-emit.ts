@@ -111,6 +111,7 @@ const CONTENT_DIRS = [
   "agents",
   "knowledge",
   "memory",
+  "hooks",
 ] as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -724,11 +725,20 @@ function copyPluginContent(
   outDir: string,
   target: PluginTarget,
   reviewers: ReadonlySet<string>,
+  templateHooksDir: string,
 ): void {
+  const bootstrapHooks = new Set(
+    readdirSync(templateHooksDir).filter((file) => file !== "compose.ts"),
+  );
   for (const dir of CONTENT_DIRS) {
     const sourceDir = join(pluginRoot, dir);
     if (!existsSync(sourceDir)) continue;
     for (const file of walkPluginFiles(sourceDir)) {
+      if (dir === "hooks" && bootstrapHooks.has(relative(sourceDir, file))) {
+        throw new Error(
+          `plugin '${basename(pluginRoot)}' ships hooks/${relative(sourceDir, file)}, which collides with the compose bootstrap the packager emits; rename it`,
+        );
+      }
       const outputDir =
         target.kind === "cursor" && dir === "agents"
           ? join(outDir, "aidlc", "agents")
@@ -972,7 +982,13 @@ export function buildPluginProjection(
         options.target,
       );
       writeHookWiring(pluginName, host.plugin, outDir, pluginDir, options.target);
-      copyPluginContent(pluginRoot, pluginDir, options.target, reviewers);
+      copyPluginContent(
+        pluginRoot,
+        pluginDir,
+        options.target,
+        reviewers,
+        options.templateHooksDir,
+      );
 
       return {
         pluginName,
