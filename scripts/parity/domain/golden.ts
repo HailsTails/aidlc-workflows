@@ -64,8 +64,11 @@ export const goldenGroupOf = (request: {
   readonly path: string;
   readonly harnesses: readonly string[];
 }): string | undefined => {
-  const [root, first, , third] = request.path.split("/");
+  const [root, first, second, third] = request.path.split("/");
   const isPluginTree = root === "dist" && first === "plugins";
+  if (isPluginTree && second === RIN_PLUGIN) {
+    return undefined;
+  }
   const candidate = isPluginTree ? third : first;
   const isOutputRoot = root === "dist" || root === "dist-release";
   if (isOutputRoot && candidate !== undefined && request.harnesses.includes(candidate)) {

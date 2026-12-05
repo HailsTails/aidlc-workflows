@@ -4,6 +4,7 @@ import { fileWorkspace } from "./adapters/file-workspace.ts";
 import { goldenSource, goldenStore, type GoldenLayout } from "./adapters/golden-files.ts";
 import { goldensCheck, updateGoldens } from "./application/goldens-check.ts";
 import { rinPluginGroupOf } from "./domain/golden.ts";
+import { RIN_UPSTREAM_DIFFERENCES } from "./rin-upstream-differences.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/[\\/]$/, "");
 
@@ -48,7 +49,8 @@ const run = (request: Request): number => {
     process.stdout.write(`rin plugin goldens recorded in ${STORE} from ${request.producer}\n`);
     return 0;
   }
-  const report = goldensCheck({ source: goldenSource(layoutAt(ROOT)), store });
+  const report = goldensCheck({ source: goldenSource(layoutAt(ROOT)), store,
+    differences: RIN_UPSTREAM_DIFFERENCES });
   for (const finding of report.findings) {
     process.stderr.write(`- ${finding.subject}: ${finding.violation}\n`);
   }

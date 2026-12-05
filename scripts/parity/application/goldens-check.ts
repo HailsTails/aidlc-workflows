@@ -1,10 +1,13 @@
 import { driftFinding, goldenDrift, type GoldenSet } from "../domain/golden.ts";
 import type { Finding } from "../domain/outcome.ts";
+import { explainDrift, relocateGoldens, unusedDifferenceFinding, type UpstreamDifferences }
+  from "../domain/upstream-differences.ts";
 import type { GoldenSource, GoldenStore } from "./ports.ts";
 
 export type GoldensDependencies = {
   readonly source: GoldenSource;
   readonly store: GoldenStore;
+  readonly differences?: UpstreamDifferences;
 };
 
 export type GoldensReport = {
@@ -30,9 +33,15 @@ export const goldensCheck = (dependencies: GoldensDependencies): GoldensReport =
       note: "baseline unavailable",
     };
   }
-  const actual = dependencies.source.measure();
-  const findings = goldenDrift({ expected, actual }).map(driftFinding);
-  return { findings, note: `files per harness: ${groupCounts(actual)}` };
+  const measured = dependencies.source.measure();
+  const differences = dependencies.differences ?? { relocations: [], explained: [] };
+  const relocated = relocateGoldens({ actual: measured, relocations: differences.relocations });
+  const drift = explainDrift({ drift: goldenDrift({ expected, actual: relocated.actual }),
+    explained: differences.explained });
+  const findings = [...drift.unexplained.map(driftFinding),
+    ...[...relocated.unused, ...drift.unused].map(unusedDifferenceFinding)];
+  const explained = drift.explained > 0 ? ` · ${drift.explained} explained upstream differences` : "";
+  return { findings, note: `files per harness: ${groupCounts(measured)}${explained}` };
 };
 
 export const updateGoldens = (dependencies: GoldensDependencies): void => {

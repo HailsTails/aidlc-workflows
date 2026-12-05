@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { rinPluginGroupOf } from "./golden.ts";
+import { goldenGroupOf, rinPluginGroupOf } from "./golden.ts";
 
 const HOSTS = ["claude", "codex"];
 
@@ -14,5 +14,15 @@ describe("rinPluginGroupOf", () => {
     expect(rinPluginGroupOf({ path: "dist/claude/agents/a.md", harnesses: HOSTS })).toBeUndefined();
     expect(rinPluginGroupOf({ path: "dist/plugins/rin/vim/agents/a.md", harnesses: HOSTS })).toBeUndefined();
     expect(rinPluginGroupOf({ path: "build/plugins/rin/claude/agents/a.md", harnesses: HOSTS })).toBeUndefined();
+  });
+});
+
+describe("goldenGroupOf", () => {
+  test("groups another plugin's file under its host and leaves the Rin plugin to its own golden", () => {
+    const testPro = goldenGroupOf({ path: "dist/plugins/test-pro/claude/agents/a.md", harnesses: HOSTS });
+    const rin = goldenGroupOf({ path: "dist/plugins/rin/claude/agents/a.md", harnesses: HOSTS });
+
+    expect(testPro).toBe("claude");
+    expect(rin).toBeUndefined();
   });
 });
