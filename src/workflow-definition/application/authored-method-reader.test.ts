@@ -7,6 +7,7 @@ import { pluginId } from "../domain/identities.ts";
 import type { CoreContent } from "../domain/method.ts";
 import type { Contribution } from "../domain/contribution.ts";
 import { createAuthoredMethodReader, createPluginSelectionSource } from "./authored-method-reader.ts";
+import { NO_PLUGIN_TOKENS } from "../domain/plugin-tokens.ts";
 
 const core: CoreContent = { stages: [], agents: [], scopes: [], memberships: [],
   freeformDefaults: [], sensors: [], rules: [], knowledge: [], hooks: [] };
@@ -21,11 +22,11 @@ const decodeCore = mock<MethodContentDecoder["decodeCore"]>(async () => accepted
 
 test("the reader retains the declared identity and captured directory without compiling", async () => {
   const decodeContribution = mock<MethodContentDecoder["decodeContribution"]>(async () =>
-    accepted({ contribution, files: [] }));
+    accepted({ contribution, files: [], tokens: NO_PLUGIN_TOKENS }));
   const reader = createAuthoredMethodReader({ core: { core, files: [] }, plugins: [capture],
     decoder: { decodeCore, decodeContribution } });
   expect(accept(await reader.readAuthored())).toEqual<unknown>({ core, contributions: [contribution],
-    plugins: [{ plugin: "declared-name", directory: "folder-name" }], saved: [], pins: [], files: [] });
+    plugins: [{ plugin: "declared-name", directory: "folder-name", tokens: NO_PLUGIN_TOKENS }], saved: [], pins: [], files: [] });
   expect(decodeContribution).toHaveBeenCalledWith(capture);
   expect(decodeCore).not.toHaveBeenCalled();
 });

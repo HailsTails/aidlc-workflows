@@ -12,21 +12,22 @@ type PluginBuild = {
 };
 
 export const createPluginBuilds = (ports: {
-  readonly emit: (request: PluginBuild) => Result<URL, BuildFailure>;
+  readonly emit: (request: PluginBuild) => Promise<Result<URL, BuildFailure>>;
   readonly catalogues: (request: { readonly output: URL; readonly hosts: readonly HostIdentity[] }) =>
     Result<readonly string[], BuildFailure>;
   readonly terminal: Terminal;
-}): BuildPlugins => (request) => {
+}): BuildPlugins => async (request) => {
   const builds = request.plugins.flatMap((plugin) => request.hosts.map((host) => ({ plugin, host,
     output: new URL(`plugins/${encodeURIComponent(plugin.directory)}/${host.distribution}/`, request.output),
     boundary: request.boundary })));
-  const emitted = builds.reduce<Result<readonly URL[], BuildFailure>>((previous, build) => {
+  const emitted = await builds.reduce<Promise<Result<readonly URL[], BuildFailure>>>(async (pending, build) => {
+    const previous = await pending;
     if (!previous.ok) return previous;
-    const emission = ports.emit(build);
+    const emission = await ports.emit(build);
     if (!emission.ok) return emission;
     ports.terminal.write(`[plugin:${build.plugin.directory}] emitted dist/plugins/${build.plugin.directory}/${build.host.distribution}/\n`);
     return accepted([...previous.value, emission.value]);
-  }, accepted([]));
+  }, Promise.resolve(accepted([])));
   if (!emitted.ok) return emitted;
   const catalogues = ports.catalogues({ output: new URL("plugins/", request.output), hosts: request.hosts });
   if (!catalogues.ok) return catalogues;

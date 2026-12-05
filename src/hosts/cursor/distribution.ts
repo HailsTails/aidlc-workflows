@@ -1,3 +1,4 @@
+import { CURSOR_HOST_DATA } from "./host-data.ts";
 import type { HostDistribution } from "../../packaging/domain/payload.ts";
 import { accepted, type Result } from "../../kernel/result.ts";
 import { contentHash, projectPath, type ContentHash, type KernelRefusal } from "../../kernel/values.ts";
@@ -73,6 +74,7 @@ export const cursorDistribution = (): Result<HostDistribution, KernelRefusal> =>
     plugin: {
       format: "cursor", manifestDir: ".cursor-plugin", marketplaceDir: ".cursor-plugin", catalogue: "written",
       installRoots: [".cursor", ".gitignore", "AGENTS.md", "aidlc", "install.ts"],
+      rulesFolder: CURSOR_HOST_DATA.rulesFolder,
     },
   });
 };

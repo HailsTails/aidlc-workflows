@@ -1,3 +1,4 @@
+import { KIRO_HOST_DATA } from "./host-data.ts";
 import type { HostDistribution } from "../../packaging/domain/payload.ts";
 import { accepted, type Result } from "../../kernel/result.ts";
 import { contentHash, projectPath, type ContentHash, type KernelRefusal } from "../../kernel/values.ts";
@@ -75,6 +76,7 @@ export const kiroDistribution = (): Result<HostDistribution, KernelRefusal> => {
     plugin: {
       format: "kiro", manifestDir: ".kiro-plugin", marketplaceDir: ".kiro-plugin", catalogue: "none",
       installRoots: [".gitignore", ".kiro", "AGENTS.md", "aidlc"],
+      rulesFolder: KIRO_HOST_DATA.rulesFolder,
     },
   });
 };

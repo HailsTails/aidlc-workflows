@@ -4,6 +4,7 @@ import { accept } from "../../../../kernel/fixtures/accept.ts";
 import { host } from "../../../../kernel/fixtures/values.fixture.ts";
 import { createRecordingTerminal } from "../../../../kernel/fixtures/terminal.fake.ts";
 import { pluginId } from "../../../../workflow-definition/domain/identities.ts";
+import { NO_PLUGIN_TOKENS } from "../../../../workflow-definition/domain/plugin-tokens.ts";
 import { methodSliceFixture } from "../../../../workflow-definition/fixtures/method.fixture.ts";
 import type { CoreBuild, PackageBuildRoot } from "../../../roots.ts";
 import { createPluginBuildRoute } from "./plugin-route.ts";
@@ -16,10 +17,10 @@ const core: CoreBuild = { method: methodSliceFixture, sources: [],
 
 const fixture = () => {
   const terminal = createRecordingTerminal();
-  const project = mock<Parameters<typeof createPluginBuildRoute>[0]["emit"]>(() => accepted(undefined));
+  const project = mock<Parameters<typeof createPluginBuildRoute>[0]["emit"]>(async () => accepted(undefined));
   const loadCore = mock<PackageBuildRoot["loadCore"]>(async () => accepted(core));
   const loadPlugins = mock<PackageBuildRoot["loadPlugins"]>(async () => accepted({ method: methodSliceFixture,
-    plugins: [{ plugin, directory: "test-pro" }] }));
+    plugins: [{ plugin, directory: "test-pro", tokens: NO_PLUGIN_TOKENS }] }));
   const route = createPluginBuildRoute({ root: { loadCore, loadPlugins }, hosts: [claude],
     emit: project, terminal, workingDirectory: new URL("file:///H:/work/") });
   return { route, terminal, project, loadCore, loadPlugins };
@@ -56,7 +57,7 @@ test("unknown plugin and host messages use the admitted catalogue", async () => 
 test("relative output uses the explicit working directory and the admitted reviewer set", async () => {
   const { route, terminal, project } = fixture();
   expect(await route.run(["test-pro", "claude", "out/"])).toBe(0);
-  expect(project).toHaveBeenCalledWith({ plugin: { plugin, directory: "test-pro" }, host: claude,
+  expect(project).toHaveBeenCalledWith({ plugin: { plugin, directory: "test-pro", tokens: NO_PLUGIN_TOKENS }, host: claude,
     output: new URL("file:///H:/work/out"),
     reviewerAgents: new Set(["aidlc-product-lead-agent", "aidlc-architecture-reviewer-agent"]),
   });
@@ -66,7 +67,7 @@ test("relative output uses the explicit working directory and the admitted revie
 
 test("a projector refusal prints its original reason and returns failure", async () => {
   const { route, terminal, project } = fixture();
-  project.mockReturnValue(refused("retained emitter error"));
+  project.mockResolvedValue(refused("retained emitter error"));
   expect(await route.run(["test-pro", "claude", "out"])).toBe(1);
   expect(terminal.errors()).toEqual(["retained emitter error\n"]);
 });

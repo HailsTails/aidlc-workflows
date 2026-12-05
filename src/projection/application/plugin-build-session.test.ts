@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import { brand } from "../../kernel/brand.ts";
+import { sourcePath } from "../../kernel/values.ts";
 import { accepted, refused } from "../../kernel/result.ts";
 import { accept } from "../../kernel/fixtures/accept.ts";
 import { host } from "../../kernel/fixtures/values.fixture.ts";
@@ -16,12 +17,13 @@ const core: AuthoredCoreMethod = { method: methodSliceFixture, sources: [], auth
 } };
 const first = host({ name: "first", directory: ".first" });
 const second = host({ name: "second", directory: ".second" });
-const plugin = { plugin: accept(pluginId("test-pro")), directory: "space plugin" };
+const plugin = { plugin: accept(pluginId("test-pro")), directory: "space plugin",
+  tokens: { shared: { "{{OPERATOR}}": "the operator" }, byHost: { first: { "{{OPERATOR}}": "you" } } } };
 const initial: AuthoredPluginBuild = { method: methodSliceFixture, plugins: [plugin] };
 const replacement: AuthoredPluginBuild = { method: brand<Method>({ ...methodSliceFixture, stages: [] }), plugins: [] };
 const emission = { plugin, host: first, output: new URL("file:///output/"), boundary: new URL("file:///boundary/") };
 const target = { format: "test-format", manifestDir: ".first-plugin", marketplaceDir: ".first-plugin",
-  catalogue: "written" as const, installRoots: [".first"] };
+  catalogue: "written" as const, installRoots: [".first"], rulesFolder: "steering" };
 const catalogue = { output: new URL("file:///catalogues/"), hosts: [first, second] };
 const methodFailure = refused([{ kind: "invalid-file" as const,
   location: { kind: "stage-pins" as const }, issues: ["retained Method failure"] }]);
@@ -32,9 +34,14 @@ const fixture = () => {
   const project = mock<PluginSessionPorts["projector"]["project"]>().mockReturnValue(accepted(emission.output));
   const writeCatalogues = mock<PluginSessionPorts["projector"]["writeCatalogues"]>()
     .mockReturnValue(accepted([".first-plugin/marketplace.json"]));
+  const readTree = mock<PluginSessionPorts["documentFiles"]["readTree"]>().mockResolvedValue(accepted({
+    files: [], unreadable: [] }));
+  const writeFile = mock<PluginSessionPorts["documentFiles"]["writeFile"]>()
+    .mockImplementation(async ({ file }) => accepted(file));
   const session = createPluginBuildSession({ loadMethod, readTarget, projector: { project, writeCatalogues },
-    sources: new URL("file:///plugins/") });
-  return { session, loadMethod, readTarget, project, writeCatalogues };
+    sources: new URL("file:///plugins/"), documentFiles: { readTree, writeFile },
+    commands: { prefix: "aidlc-run", namespace: "aidlc" } });
+  return { session, loadMethod, readTarget, project, writeCatalogues, readTree, writeFile };
 };
 
 test("build-before-load refuses without any target or projector call", () => {
@@ -61,7 +68,7 @@ test("a failed reload preserves the last successful Method and encoded plugin di
   expect(await current.session.load({ core })).toEqual(accepted(initial));
   current.loadMethod.mockResolvedValue(methodFailure);
   expect(await current.session.load({ core })).toBe(methodFailure);
-  expect(accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
+  expect(await accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
   expect(current.project).toHaveBeenCalledWith({ plugin: plugin.plugin,
     pluginFolder: new URL("file:///plugins/space%20plugin/"), host: first, target,
     output: emission.output, boundary: emission.boundary,
@@ -75,9 +82,9 @@ test("a bound build keeps its Method after a successful reload while the next bu
   const bound = accept(current.session.forBuild());
   current.loadMethod.mockResolvedValue(accepted(replacement));
   await current.session.load({ core });
-  expect(bound.emit(emission)).toEqual(accepted(emission.output));
-  expect(accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
-  expect(bound.emit({ ...emission, host: second })).toEqual(accepted(emission.output));
+  expect(await bound.emit(emission)).toEqual(accepted(emission.output));
+  expect(await accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
+  expect(await bound.emit({ ...emission, host: second })).toEqual(accepted(emission.output));
   expect(current.project).toHaveBeenNthCalledWith(1, expect.objectContaining({
     reviewerAgents: new Set(["aidlc-product-lead-agent", "aidlc-architecture-reviewer-agent"]) }));
   expect(current.project).toHaveBeenNthCalledWith(2, expect.objectContaining({ reviewerAgents: new Set() }));
@@ -92,7 +99,7 @@ test("an unexpected reload exception retains its identity and the previous succe
   const failure = new Error("unexpected loader failure");
   current.loadMethod.mockRejectedValue(failure);
   await expect(current.session.load({ core })).rejects.toBe(failure);
-  expect(accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
+  expect(await accept(current.session.forBuild()).emit(emission)).toEqual(accepted(emission.output));
 });
 
 test("target refusal wins before projection and keeps its typed array identity", async () => {
@@ -100,7 +107,7 @@ test("target refusal wins before projection and keeps its typed array identity",
   await current.session.load({ core });
   const failure = refused([{ kind: "invalid-path" as const, base: "project" as const, raw: "../outside" }]);
   current.readTarget.mockReturnValue(failure);
-  expect(accept(current.session.forBuild()).emit(emission)).toBe(failure);
+  expect(await accept(current.session.forBuild()).emit(emission)).toBe(failure);
   expect(current.project).not.toHaveBeenCalled();
 });
 
@@ -110,7 +117,7 @@ test("projector refusal is wrapped once without changing the domain refusal", as
   const failure = { kind: "render-failed" as const, concept: "host-data" as const,
     name: "plugin", reason: "exact emission reason" };
   current.project.mockReturnValue(refused(failure));
-  expect(accept(current.session.forBuild()).emit(emission)).toEqual(refused([failure]));
+  expect(await accept(current.session.forBuild()).emit(emission)).toEqual(refused([failure]));
 });
 
 test("catalogue admission visits every requested host and preserves failure order without writing", async () => {
@@ -139,10 +146,43 @@ test("catalogue projection preserves host order, destination and refusal framing
   expect(view.catalogues(catalogue)).toEqual(refused([failure]));
 });
 
-test("direct projection preserves the caller's loaded catalogue reviewer identities without another session load", () => {
+test("direct projection preserves the caller's loaded catalogue reviewer identities without another session load", async () => {
   const current = fixture();
   const reviewers = new Set(["catalogue-specific-reviewer"]);
-  expect(current.session.project({ ...emission, reviewerAgents: reviewers })).toEqual(accepted(emission.output));
+  expect(await current.session.project({ ...emission, reviewerAgents: reviewers })).toEqual(accepted(emission.output));
   expect(current.project).toHaveBeenCalledWith(expect.objectContaining({ reviewerAgents: reviewers }));
   expect(current.loadMethod).not.toHaveBeenCalled();
+});
+
+test("each emitted plugin document names the host's folder, commands and rules folder and the plugin's values for that host",
+  async () => {
+    const current = fixture();
+    current.readTree.mockResolvedValue(accepted({ unreadable: [], files: [{ path: accept(sourcePath("agents/a b.md")),
+      content: { kind: "text", text: "{{OPERATOR}} reads {{HARNESS_DIR}}/rules/x.md via {{TOOL_PREFIX}}y.ts" } }] }));
+
+    expect(await current.session.project({ ...emission, reviewerAgents: new Set() })).toEqual(accepted(emission.output));
+
+    expect(current.writeFile).toHaveBeenCalledWith({ file: new URL("file:///output/agents/a%20b.md"),
+      content: { kind: "text", text: "you reads .first/steering/x.md via bun .first/tools/y.ts" } });
+  });
+
+test("an emitted plugin document that cannot be read refuses the emission for that plugin and host", async () => {
+  const current = fixture();
+  current.readTree.mockResolvedValue(accepted({ files: [], unreadable: [{ within: "agents/a.md", code: "failed" }] }));
+
+  expect(await current.session.project({ ...emission, reviewerAgents: new Set() })).toEqual(refused([{
+    kind: "plugin-emit-failed", plugin: plugin.plugin, host: first.distribution,
+    reason: "agents/a.md could not be read (failed)." }]));
+  expect(current.writeFile).not.toHaveBeenCalled();
+});
+
+test("an emitted plugin document that cannot be written refuses the emission for that plugin and host", async () => {
+  const current = fixture();
+  current.readTree.mockResolvedValue(accepted({ unreadable: [], files: [{ path: accept(sourcePath("a.md")),
+    content: { kind: "text", text: "x" } }] }));
+  current.writeFile.mockResolvedValue(refused({ kind: "unwritable", code: "permission-denied" }));
+
+  expect(await current.session.project({ ...emission, reviewerAgents: new Set() })).toEqual(refused([{
+    kind: "plugin-emit-failed", plugin: plugin.plugin, host: first.distribution,
+    reason: "A plugin document could not be written (permission-denied)." }]));
 });

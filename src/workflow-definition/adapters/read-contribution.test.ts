@@ -29,6 +29,17 @@ test("contribution admission retains dependencies and declared tool ownership", 
   expect(reading.contribution.overlays).toEqual([]);
 });
 
+test("a plugin's declared tokens travel with its contribution, and a plugin without tokens has none", async () => {
+  const declaring = { ...capture, manifest: { ...manifest, content: { kind: "text" as const,
+    text: '{"name":"metrics","version":"1","description":"","aidlc":{"contributes":{},"tokens":{"{{OPERATOR}}":"you"}}}' } } };
+
+  const declared = accept(await readContribution({ capture: declaring, outliner, parser }));
+  const undeclared = accept(await readContribution({ capture, outliner, parser }));
+
+  expect(declared.tokens).toEqual({ shared: { "{{OPERATOR}}": "you" }, byHost: {} });
+  expect(undeclared.tokens).toEqual({ shared: {}, byHost: {} });
+});
+
 test("invalid dependency identity refuses at the plugin manifest", async () => {
   const invalid = { ...capture, manifest: { ...manifest, content: { kind: "text" as const,
     text: '{"name":"metrics","version":"1","description":"","dependencies":["Bad Name"],"aidlc":{"contributes":{}}}' } } };

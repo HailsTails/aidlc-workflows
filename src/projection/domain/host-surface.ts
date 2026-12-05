@@ -64,4 +64,5 @@ export type HostPluginTarget = {
   readonly marketplaceDir: string;
   readonly catalogue: "written" | "none";
   readonly installRoots: readonly string[];
+  readonly rulesFolder: string | null;
 };

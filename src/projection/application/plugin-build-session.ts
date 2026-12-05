@@ -1,16 +1,27 @@
 import { accepted, refused } from "../../kernel/result.ts";
 import { reviewerAgentSet } from "../../workflow-definition/domain/method-participation.ts";
 import type { AuthoredPluginBuild } from "../../workflow-definition/domain/authored-method.ts";
+import { pluginTokensForHost } from "../../workflow-definition/domain/plugin-tokens.ts";
+import { channelTokens } from "../domain/channel-tokens.ts";
+import { projectPluginDocuments } from "./plugin-documents.ts";
 import type { PluginBuildSession, PluginBuildView, PluginSessionPorts } from "./ports/plugin-session.ts";
 
-const projectPlugin = (ports: PluginSessionPorts, request: Parameters<PluginBuildSession["project"]>[0]) => {
+const projectPlugin: (ports: PluginSessionPorts, request: Parameters<PluginBuildSession["project"]>[0]) =>
+  ReturnType<PluginBuildSession["project"]> = async (ports, request) => {
   const target = ports.readTarget({ host: request.host });
   if (!target.ok) return target;
   const emitted = ports.projector.project({ plugin: request.plugin.plugin,
     pluginFolder: new URL(`${encodeURIComponent(request.plugin.directory)}/`, ports.sources),
     host: request.host, target: target.value, output: request.output,
     boundary: request.boundary, reviewerAgents: request.reviewerAgents });
-  return emitted.ok ? emitted : refused([emitted.refusal]);
+  if (!emitted.ok) return refused([emitted.refusal]);
+  const documents = await projectPluginDocuments({ files: ports.documentFiles, emitted: emitted.value,
+    plugin: request.plugin.plugin, host: request.host,
+    documentHost: { directory: request.host.directory, rulesFolder: target.value.rulesFolder,
+      commands: channelTokens({ channel: "copy", directory: request.host.directory,
+        prefix: ports.commands.prefix, namespace: ports.commands.namespace }) },
+    pluginTokens: pluginTokensForHost({ tokens: request.plugin.tokens, host: request.host.distribution }) });
+  return documents.ok ? documents : refused([documents.refusal]);
 };
 
 const pluginCatalogues = (ports: PluginSessionPorts, request: Parameters<PluginBuildView["catalogues"]>[0]) => {
