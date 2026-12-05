@@ -15,7 +15,7 @@ const projector = createLegacyPluginProjector({
 const plugin = accept(pluginId("test-pro"));
 const claude = host({ name: "claude", directory: ".claude" });
 const target = { format: "store", manifestDir: ".claude-plugin", marketplaceDir: ".claude-plugin",
-  catalogue: "written" as const, installRoots: [".claude", ".gitignore", ".mcp.json", "aidlc"], rulesFolder: null };
+  catalogue: "written" as const, installRoots: [".claude", ".gitignore", ".mcp.json", "aidlc"], rulesFolder: null, tierFlavor: "claude" as const };
 const output = new URL("test-pro/claude/", scratch);
 const badPlugin = new URL("invalid/", scratch);
 accept(await fileSystem.writeFile({ file: new URL(".aidlc-plugin/plugin.json", badPlugin),

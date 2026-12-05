@@ -21,9 +21,10 @@ const plugin = { plugin: accept(pluginId("test-pro")), directory: "space plugin"
   tokens: { shared: { "{{OPERATOR}}": "the operator" }, byHost: { first: { "{{OPERATOR}}": "you" } } } };
 const initial: AuthoredPluginBuild = { method: methodSliceFixture, plugins: [plugin] };
 const replacement: AuthoredPluginBuild = { method: brand<Method>({ ...methodSliceFixture, stages: [] }), plugins: [] };
-const emission = { plugin, host: first, output: new URL("file:///output/"), boundary: new URL("file:///boundary/") };
+const emission = { plugin, host: first, output: new URL("file:///output/"), boundary: new URL("file:///boundary/"),
+  modelCap: "balanced" as const };
 const target = { format: "test-format", manifestDir: ".first-plugin", marketplaceDir: ".first-plugin",
-  catalogue: "written" as const, installRoots: [".first"], rulesFolder: "steering" };
+  catalogue: "written" as const, installRoots: [".first"], rulesFolder: "steering", tierFlavor: "claude" as const };
 const catalogue = { output: new URL("file:///catalogues/"), hosts: [first, second] };
 const methodFailure = refused([{ kind: "invalid-file" as const,
   location: { kind: "stage-pins" as const }, issues: ["retained Method failure"] }]);
@@ -38,10 +39,15 @@ const fixture = () => {
     files: [], unreadable: [] }));
   const writeFile = mock<PluginSessionPorts["documentFiles"]["writeFile"]>()
     .mockImplementation(async ({ file }) => accepted(file));
+  const placeModel = mock<PluginSessionPorts["agentModels"]["placeModel"]>()
+    .mockImplementation(({ text }) => accepted({ text, tier: null }));
+  const writeNativeAgent = mock<PluginSessionPorts["agentModels"]["writeNativeAgent"]>()
+    .mockReturnValue(accepted(null));
   const session = createPluginBuildSession({ loadMethod, readTarget, projector: { project, writeCatalogues },
     sources: new URL("file:///plugins/"), documentFiles: { readTree, writeFile },
+    agentModels: { placeModel, writeNativeAgent },
     commands: { prefix: "aidlc-run", namespace: "aidlc" } });
-  return { session, loadMethod, readTarget, project, writeCatalogues, readTree, writeFile };
+  return { session, loadMethod, readTarget, project, writeCatalogues, readTree, writeFile, placeModel };
 };
 
 test("build-before-load refuses without any target or projector call", () => {
@@ -165,3 +171,14 @@ test("each emitted plugin document names the host's folder, commands and rules f
     expect(current.writeFile).toHaveBeenCalledWith({ file: new URL("file:///output/agents/a%20b.md"),
       content: { kind: "text", text: "you reads .first/steering/x.md via bun .first/tools/y.ts" } });
   });
+
+test("a plugin agent's model follows the host's tier flavor and the build's model cap", async () => {
+  const current = fixture();
+  current.readTree.mockResolvedValue(accepted({ unreadable: [], files: [{ path: accept(sourcePath("agents/x-agent.md")),
+    content: { kind: "text", text: "---\nname: x\n---\n" } }] }));
+
+  await current.session.project({ ...emission, reviewerAgents: new Set() });
+
+  expect(current.placeModel).toHaveBeenCalledWith({ flavor: "claude", cap: "balanced", within: "agents/x-agent.md",
+    text: "---\nname: x\n---\n" });
+});

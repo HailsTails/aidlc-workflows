@@ -22,3 +22,6 @@ export const bindPluginDocument = (request: {
   return Object.entries(request.pluginTokens).reduce(
     (current, [token, value]) => current.replaceAll(token, value), renamed);
 };
+
+export const isPluginAgentDocument = (within: string): boolean =>
+  /(?:^|\/)agents\/[^/]+-agent\.md$/.test(within) && !/(?:^|\/)contributions\//.test(within);

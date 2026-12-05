@@ -1,4 +1,5 @@
 import type { PromptLines } from "./native-policy.ts";
+import type { TierFlavor } from "./tier-flavor.ts";
 import type { DistributionChannel } from "./projected-file.ts";
 import type { FileContent } from "../../kernel/file-content.ts";
 import { accepted, refused, type Result } from "../../kernel/result.ts";
@@ -65,4 +66,5 @@ export type HostPluginTarget = {
   readonly catalogue: "written" | "none";
   readonly installRoots: readonly string[];
   readonly rulesFolder: string | null;
+  readonly tierFlavor: TierFlavor;
 };

@@ -5,7 +5,7 @@ import { pluginAuthoringFiles, shippedPluginTarget } from "./plugin-authoring-fi
 
 const claude = { host: host({ name: "claude", directory: ".claude" }), target: {
   format: "store", manifestDir: ".claude-plugin", marketplaceDir: ".claude-plugin",
-  catalogue: "written" as const, installRoots: [".claude", ".gitignore", ".mcp.json", "aidlc"], rulesFolder: null,
+  catalogue: "written" as const, installRoots: [".claude", ".gitignore", ".mcp.json", "aidlc"], rulesFolder: null, tierFlavor: "claude" as const,
 } };
 
 test("plugin targets retain the shipped field order, indentation and final newline", () => {

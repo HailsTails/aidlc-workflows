@@ -1,4 +1,4 @@
-import { COPILOT_HOST_DATA } from "./host-data.ts";
+import { COPILOT_HOST_DATA, COPILOT_TIER_FLAVOR } from "./host-data.ts";
 import type { HostDistribution } from "../../packaging/domain/payload.ts";
 import { accepted, type Result } from "../../kernel/result.ts";
 import { contentHash, projectPath, type ContentHash, type KernelRefusal } from "../../kernel/values.ts";
@@ -88,6 +88,7 @@ export const copilotDistribution = (): Result<HostDistribution, KernelRefusal> =
       format: "store", manifestDir: ".plugin", marketplaceDir: ".plugin", catalogue: "written",
       installRoots: [".aidlc", ".github", ".gitignore", ".vscode", "AGENTS.md", "aidlc"],
       rulesFolder: COPILOT_HOST_DATA.rulesFolder,
+      tierFlavor: COPILOT_TIER_FLAVOR,
     },
   });
 };

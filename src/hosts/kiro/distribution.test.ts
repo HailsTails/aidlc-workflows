@@ -51,7 +51,7 @@ test("Kiro declares the exact roots, prior shapes, listing and plugin distributi
     native: { replacements: [], copyOnly: [], permissions: { kind: "host-line", line: kiroNativePermissionsLine } },
     plugin: {
       format: "kiro", manifestDir: ".kiro-plugin", marketplaceDir: ".kiro-plugin", catalogue: "none",
-      installRoots: [".gitignore", ".kiro", "AGENTS.md", "aidlc"], rulesFolder: "steering",
+      installRoots: [".gitignore", ".kiro", "AGENTS.md", "aidlc"], rulesFolder: "steering", tierFlavor: "kiro",
     },
   }));
 });

@@ -20,7 +20,8 @@ const projectPlugin: (ports: PluginSessionPorts, request: Parameters<PluginBuild
     documentHost: { directory: request.host.directory, rulesFolder: target.value.rulesFolder,
       commands: channelTokens({ channel: "copy", directory: request.host.directory,
         prefix: ports.commands.prefix, namespace: ports.commands.namespace }) },
-    pluginTokens: pluginTokensForHost({ tokens: request.plugin.tokens, host: request.host.distribution }) });
+    pluginTokens: pluginTokensForHost({ tokens: request.plugin.tokens, host: request.host.distribution }),
+    agents: ports.agentModels, models: { flavor: target.value.tierFlavor, cap: request.modelCap } });
   return documents.ok ? documents : refused([documents.refusal]);
 };
 

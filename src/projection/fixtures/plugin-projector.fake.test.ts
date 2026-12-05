@@ -7,7 +7,7 @@ import { createRecordingPluginProjector } from "./plugin-projector.fake.ts";
 const identity = host({ name: "fixture", directory: ".fixture" });
 const plugin = accept(pluginId("test-pro"));
 const target = { format: "store", manifestDir: ".fixture-plugin", marketplaceDir: ".fixture-plugin",
-  catalogue: "written" as const, installRoots: [".fixture"], rulesFolder: null };
+  catalogue: "written" as const, installRoots: [".fixture"], rulesFolder: null, tierFlavor: "claude" as const };
 const request = { plugin, host: identity, target, pluginFolder: new URL("file:///source/"),
   output: new URL("file:///output/"), boundary: new URL("file:///boundary/"), reviewerAgents: new Set<string>() };
 
