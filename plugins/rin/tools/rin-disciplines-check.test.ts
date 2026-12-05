@@ -5,13 +5,13 @@ import { pathOperationsFor } from "./rin-harness-path-operations.ts";
 
 const TIMEOUT_MILLISECONDS = 1000;
 
-const PACKAGED_CHECK = "/repo/node_modules/@hailstails/hone/core/check/tool-command.js";
+const PACKAGED_CHECK = "/repo/node_modules/@hailstails/hone/src/hone.js";
 
 const DISCIPLINE_CORE_CHECK = "/repo/node_modules/discipline-core/core/check/check-command.js";
 
 const HONED_CHECK = "/repo/node_modules/honed/core/check/tool-command.js";
 
-const HONE_MIGRATING = "https://github.com/HailsTails/hone/blob/v1.2.0/MIGRATING.md";
+const HONE_MIGRATING = "https://github.com/HailsTails/hone/blob/v2.3.0/MIGRATING.md";
 
 const VENDORED_CHECK = "/repo/tools/discipline-core/core/check/check-command.ts";
 
@@ -38,14 +38,14 @@ describe("disciplinesCheckOutcomeOf", () => {
   });
 
   test("exit 0 ending in a partial-assessment pass is a pass", () => {
-    const report = "assessment (1)\nforfeiture elsewhere: 3 file carve-outs not checked for decay in this run\nverdict: pass (partial assessment)\n";
+    const report = "assessment (1)\nforfeiture elsewhere: 3 debt records not checked for forfeiture in this run\nverdict: pass (partial assessment)\n";
     expect(
       disciplinesCheckOutcomeOf({ output: { status: 0, stdout: report, stderr: "" }, timeoutMilliseconds: TIMEOUT_MILLISECONDS }),
     ).toEqual({ kind: "passed" });
   });
 
   test("exit 1 ending in a partial-assessment fail is a failure carrying the report", () => {
-    const report = "findings (1)\nCD-15#loops audit a.ts:1:0 for\nassessment (1)\nforfeiture elsewhere: 1 file carve-out not checked for decay in this run\nverdict: fail (partial assessment)\n";
+    const report = "findings (1)\nloop-keyword#loop-statement walker a.ts:1:0 for\nassessment (1)\nforfeiture elsewhere: 1 debt records not checked for forfeiture in this run\nverdict: fail (partial assessment)\n";
     expect(
       disciplinesCheckOutcomeOf({ output: { status: 1, stdout: report, stderr: "" }, timeoutMilliseconds: TIMEOUT_MILLISECONDS }),
     ).toEqual({ kind: "failed", report });
@@ -58,7 +58,7 @@ describe("disciplinesCheckOutcomeOf", () => {
   });
 
   test("exit 1 ending in a failing verdict is a failure carrying the report", () => {
-    const report = "findings (1)\nCD-15#loops audit a.ts:1:0 for\nverdict: fail\n";
+    const report = "findings (1)\nloop-keyword#loop-statement walker a.ts:1:0 for\nverdict: fail\n";
     expect(
       disciplinesCheckOutcomeOf({ output: { status: 1, stdout: report, stderr: "" }, timeoutMilliseconds: TIMEOUT_MILLISECONDS }),
     ).toEqual({ kind: "failed", report });
@@ -73,10 +73,10 @@ describe("disciplinesCheckOutcomeOf", () => {
   test("exit 2 is a load failure, never a verdict", () => {
     expect(
       disciplinesCheckOutcomeOf({
-        output: { status: 2, stdout: "load failure: file-malformed disciplines.json", stderr: "" },
+        output: { status: 2, stdout: "load failure: file-malformed hone.config.json", stderr: "" },
         timeoutMilliseconds: TIMEOUT_MILLISECONDS,
       }),
-    ).toEqual({ kind: "unverified", reason: "exit 2: load failure: file-malformed disciplines.json" });
+    ).toEqual({ kind: "unverified", reason: "exit 2: load failure: file-malformed hone.config.json" });
   });
 
   test("no exit status names the timeout", () => {
@@ -114,7 +114,7 @@ describe("runDisciplinesCheck", () => {
   });
 
   test("a vendored copy alone that fails keeps its failing report", () => {
-    const report = "findings (1)\nCD-15#loops audit a.ts:1:0 for\nverdict: fail\n";
+    const report = "findings (1)\nloop-keyword#loop-statement walker a.ts:1:0 for\nverdict: fail\n";
     const ports = portsReturning({ output: { status: 1, stdout: report, stderr: "" }, installedFiles: [VENDORED_CHECK] });
     expect(runDisciplinesCheck({ request: { checkoutRoot: "/repo", baseRevision: undefined }, ports })).toEqual({ kind: "failed", report });
   });

@@ -28,7 +28,7 @@ const insideRepository = ({
 const installedPackage = ({ name }: { readonly name: string }): string =>
   pathOperations.resolve({ segments: [import.meta.dirname, "..", "..", "..", "node_modules", ...name.split("/")] });
 
-const CLOCK_SELECTED = `${JSON.stringify({ version: 1, ruleSets: {}, clauses: { "CD-17#clock-sources": "audit" } }, null, 2)}\n`;
+const CLOCK_SELECTED = `${JSON.stringify({ version: 2, ruleSets: {}, checks: { "date-used-directly#clock-sources": "walker" } }, null, 2)}\n`;
 
 const VENDORED_PASSING_CHECK = 'process.stdout.write("verdict: pass\\n");\n';
 
@@ -49,7 +49,7 @@ const consumerWith = ({ clockSource }: { readonly clockSource: string }): Hermet
   const repository = createHermeticGitRepository({ namePrefix: "rin-hone-consumer-" });
   created.push(repository);
   repository.writeFile({ relativePath: ".gitignore", body: "node_modules/\ntools/\n" });
-  repository.writeFile({ relativePath: "disciplines.json", body: CLOCK_SELECTED });
+  repository.writeFile({ relativePath: "hone.config.json", body: CLOCK_SELECTED });
   files.mkdir(insideRepository({ repository, segments: ["src"] }));
   repository.writeFile({ relativePath: "src/clock.ts", body: clockSource });
   repository.commitAll({ message: "consumer" });
@@ -124,7 +124,7 @@ describe("rin's disciplines check against the installed @hailstails/hone release
       expect(checkedOutcome({ repository })).toEqual({
         kind: "failed",
         report:
-          "findings (1)\nCD-17#clock-sources audit src/clock.ts:1:0 export const startedAt = Date.now();\nreadFirst (2)\nStart from each rule's Spirit below. disciplines.assessment.md, where this repository records its own causes, forward goal and steps for a clause, is not written yet; node_modules/@hailstails/hone/ADOPTING.md#5a-write-the-assessment says how to write it.\nCD-17#clock-sources: read node_modules/@hailstails/hone/rules/CD-17/README.md#spirit\nverdict: fail\n",
+          "findings (1)\ndate-used-directly#clock-sources walker src/clock.ts:1:0 export const startedAt = Date.now(); symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator\nsymptoms (1)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly\nfindings for date-used-directly#clock-sources: 1\nverdict: fail\n",
       });
     },
     TEST_TIMEOUT_MILLISECONDS,

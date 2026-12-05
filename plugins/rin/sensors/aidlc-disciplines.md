@@ -27,12 +27,11 @@ that adopted it. The earlier engine spelling `discipline-core` is still accepted
 `harness.config.json` in the checkout that holds the edited file.
 
 - **`hone`.** The sensor runs the installed package's check,
-  `node node_modules/@hailstails/hone/core/check/tool-command.js check --repo <checkout>`,
+  `node node_modules/@hailstails/hone/src/hone.js check --repo <checkout>`,
   adding `--base-revision` when `constitution.baseRevision` is set. It runs in
   that checkout with its own packages. It reports the `findings` lines whose
   file is the edited file. Selection, scope and exceptions come from
-  `disciplines.json` and the exception records (`discipline-exceptions.json`, or
-  the `discipline-exceptions/` folder in Hone's split layout), exactly as in CI. The
+  `hone.config.json` and the records under `hone-records/`, exactly as in CI. The
   per-CD `cd-*` sensors and `carve-out-decay` report themselves not evaluated.
 - **`rin-walker`** (the default). The sensor passes with a not-evaluated note,
   and the `cd-*` sensors run rin's built-in walker.

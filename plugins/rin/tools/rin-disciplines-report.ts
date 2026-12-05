@@ -6,22 +6,21 @@ type DisciplinesReportSection = {
 
 type FailingSectionName =
   | "findings"
-  | "uncovered"
   | "stale"
   | "forfeited"
   | "unrecorded"
-  | "doublyHeld"
-  | "invalidRecords"
+  | "misnamed"
+  | "refused"
   | "unmeasured"
-  | "projectionProblems";
+  | "projection-problems";
 
 type FailingSection = DisciplinesReportSection & {
   readonly name: FailingSectionName;
 };
 
 type DisciplinesFinding = {
-  readonly clause: string;
-  readonly mechanism: string;
+  readonly check: string;
+  readonly engine: string;
   readonly file: string;
   readonly line: number;
   readonly column: number;
@@ -45,34 +44,29 @@ const REPLACED_PACKAGES: readonly ReplacedPackage[] = [
 
 const VENDORED_CORE_INSTALL = "tools/discipline-core";
 
-const HONE_MIGRATING_URL = "https://github.com/HailsTails/hone/blob/v1.2.0/MIGRATING.md";
+const HONE_MIGRATING_URL = "https://github.com/HailsTails/hone/blob/v2.3.0/MIGRATING.md";
 
 const CHECK_COMMAND_TEXT = "npm run --silent hone:check";
 
 const PROJECT_COMMAND_TEXT = "npm run --silent hone:project";
 
-const SECTION_HEADER = /^([A-Za-z]+) \(\d+\)$/;
+const SECTION_HEADER = /^([a-z-]+) \(\d+\)$/;
 
 const VERDICT_LINE_PREFIX = "verdict: ";
 
-const FINDING_LINE = /^(\S+) (\S+) (.+?):(\d+):(\d+)(?: (.*))?$/;
+const FINDING_LINE = /^(\S+) (\S+) (.+?):(\d+):(\d+)(?: (.*?))?(?: symptom: .*)?$/;
 
 const SECTION_REMEDIES: Readonly<Record<FailingSectionName, string>> = {
-  findings:
-    `change the code, or record an exception in discipline-exceptions.json, or in the discipline's file under discipline-exceptions/ in Hone's split layout, with a whyChain written to ${PACKAGED_HONE_INSTALL}/docs/why-chain-contract.md: five whys chained cause to cause, a rootCause, its rootCheck, a readback and an owner.`,
-  uncovered:
-    "select every mechanical clause of each adopted discipline in disciplines.json.",
-  stale:
-    "delete those records from discipline-exceptions.json, or from their discipline's file under discipline-exceptions/, since they exempt nothing.",
-  forfeited:
-    "the carved-out file was touched, so make the whole file comply and delete its carve-out (CD-46).",
+  findings: `change the code, or record the exception in hone-records/ with \`hone authorise\` and a whyChain written to ${PACKAGED_HONE_INSTALL}/docs/why-chain-contract.md.`,
+  stale: "delete those records from hone-records/, or run `hone prune-debt` with a base revision, since they answer nothing.",
+  forfeited: "the file holding debt was touched, so make the whole file comply and delete its debt record (CD-46).",
   unrecorded:
-    "remove the ignore, suppression, inline disable, config override or command-line option that weakens a selected rule, or record it as an exception.",
-  doublyHeld: "keep one exception record per clause and file.",
-  invalidRecords: "correct the named entries in discipline-exceptions.json, or in the discipline-exceptions/ file each line names.",
+    "remove the ignore, suppression, inline disable, config override or command-line option that weakens a selected check, or record it in hone-records/.",
+  misnamed: "write each inline disable's rule id as `hone/<symptom>#<check>`, the check's whole address.",
+  refused: "correct the named records in hone-records/, as each line says.",
   unmeasured:
-    "set constitution.baseRevision in harness.config.json, or project the mechanism it names with the project command and commit the projection.",
-  projectionProblems: `run \`${PROJECT_COMMAND_TEXT}\` and commit disciplines.eslint.mjs.`,
+    "set constitution.baseRevision in harness.config.json, or project the engine it names with the project command and commit the projection.",
+  "projection-problems": `run \`${PROJECT_COMMAND_TEXT}\` and commit hone.eslint.mjs and hone.eslint.d.mts.`,
 };
 
 const isFailingSection = (
@@ -126,10 +120,10 @@ const findingOf = ({
   if (matched === null) {
     return [];
   }
-  const [, clause, mechanism, file, lineText, columnText, snippet] = matched;
+  const [, check, engine, file, lineText, columnText, snippet] = matched;
   if (
-    clause === undefined ||
-    mechanism === undefined ||
+    check === undefined ||
+    engine === undefined ||
     file === undefined ||
     lineText === undefined ||
     columnText === undefined
@@ -138,8 +132,8 @@ const findingOf = ({
   }
   return [
     {
-      clause,
-      mechanism,
+      check,
+      engine,
       file,
       line: Number(lineText),
       column: Number(columnText),

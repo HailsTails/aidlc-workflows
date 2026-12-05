@@ -51,19 +51,19 @@ type CoreInstall = CoreInstallKind & {
 type CoreInstallPlace = {
   readonly installKind: CoreInstallKind;
   readonly location: string;
-  readonly checkCommand: string;
+  readonly checkCommand: readonly string[];
   readonly subcommand: readonly string[];
 };
 
 const CORE_INSTALL_PLACES: readonly CoreInstallPlace[] = [
-  { installKind: { kind: "current" }, location: PACKAGED_HONE_INSTALL, checkCommand: "tool-command.js", subcommand: ["check"] },
+  { installKind: { kind: "current" }, location: PACKAGED_HONE_INSTALL, checkCommand: ["src", "hone.js"], subcommand: ["check"] },
   ...REPLACED_PACKAGES.map((replacedPackage): CoreInstallPlace => ({
     installKind: { kind: "replaced", replacedPackage },
     location: `node_modules/${replacedPackage.name}`,
-    checkCommand: replacedPackage.checkCommand,
+    checkCommand: ["core", "check", replacedPackage.checkCommand],
     subcommand: [],
   })),
-  { installKind: { kind: "vendored" }, location: VENDORED_CORE_INSTALL, checkCommand: "check-command.ts", subcommand: [] },
+  { installKind: { kind: "vendored" }, location: VENDORED_CORE_INSTALL, checkCommand: ["core", "check", "check-command.ts"], subcommand: [] },
 ];
 
 const coreInstallsOf = ({
@@ -78,7 +78,7 @@ const coreInstallsOf = ({
     return {
       ...place.installKind,
       root,
-      checkCommandPath: pathOperations.join({ segments: [root, "core", "check", place.checkCommand] }),
+      checkCommandPath: pathOperations.join({ segments: [root, ...place.checkCommand] }),
       subcommand: place.subcommand,
     };
   });

@@ -3,8 +3,8 @@ import { disciplinesSensorWireOf, notEvaluatedWire } from "./rin-disciplines-sen
 
 const FAILING_REPORT = [
   "findings (2)",
-  "CD-15#loops audit src/loop.ts:3:2 let total = 0;",
-  "CD-1#any-cast audit src/other.ts:1:0 x as any",
+  "loop-keyword#loop-statement walker src/loop.ts:3:2 let total = 0;",
+  "claimed-type#cast-to-any walker src/other.ts:1:0 x as any",
   "verdict: fail",
   "",
 ].join("\n");
@@ -15,10 +15,10 @@ describe("disciplinesSensorWireOf", () => {
       pass: false,
       findings_count: 1,
       findings: [
-        { clause: "CD-15#loops", mechanism: "audit", file: "src/loop.ts", line: 3, column: 2, snippet: "let total = 0;" },
+        { check: "loop-keyword#loop-statement", engine: "walker", file: "src/loop.ts", line: 3, column: 2, snippet: "let total = 0;" },
       ],
       scanned: "src/loop.ts",
-      writer_notice: "CD-15#loops src/loop.ts:3:2 let total = 0;",
+      writer_notice: "loop-keyword#loop-statement src/loop.ts:3:2 let total = 0;",
     });
   });
 
