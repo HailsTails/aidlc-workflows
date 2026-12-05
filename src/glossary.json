@@ -127,7 +127,7 @@
 {"name":"SensorFieldShape","context":"workflow-definition","kind":"concept","definition":"One sensor field: a value type as authored, or a list of objects with their own fields."},
 {"name":"SensorFieldShapes","context":"workflow-definition","kind":"concept","definition":"Declared input or output fields of a sensor, nested losslessly."},
 {"name":"SensorDeclaration","context":"workflow-definition","kind":"concept","definition":"A deterministic check a stage can pull in: command, severity, trigger, path filter.","legacy":["SensorManifest","SensorResolution"]},
-{"name":"KnowledgeAudience","context":"workflow-definition","kind":"concept","definition":"Whether a knowledge document is shared or for one agent."},
+{"name":"KnowledgeAudience","context":"workflow-definition","kind":"concept","definition":"Whether a knowledge document is shared, for one agent, or reference material its plugin declares and no agent preloads."},
 {"name":"KnowledgeDocument","context":"workflow-definition","kind":"concept","definition":"One knowledge file's method source path, owner and audience; its bytes are in MethodSources.files.","legacy":["KnowledgeEntry","KnowledgeIndex"]},
 {"name":"SharedKnowledge","context":"workflow-definition","kind":"concept","definition":"The Method's knowledge documents a dispatched agent may preload, with the shipped format documents that are left out of them."},
 {"name":"OverlayAnchor","context":"workflow-definition","kind":"concept","definition":"Any overlay anchor, stage or persona."},

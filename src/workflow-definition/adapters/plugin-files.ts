@@ -33,6 +33,7 @@ export const PluginManifestFileSchema = z.looseObject({
       tools: canonical("tools/"),
     }),
     commands: z.record(kebab, PluginCommandSchema).optional(),
+    referenceKnowledge: z.array(kebab).optional(),
   }),
 });
 

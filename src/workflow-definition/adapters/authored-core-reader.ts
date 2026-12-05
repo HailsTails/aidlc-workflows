@@ -4,7 +4,7 @@ import type { AuthoredContent, CapturedMethodFiles, CapturedSourceFile,
   FrontmatterParser, MarkdownOutliner } from "../application/ports.ts";
 import { agentSlug, type Owner } from "../domain/identities.ts";
 import type { HookDeclaration } from "../domain/hooks.ts";
-import type { KnowledgeDocument } from "../domain/knowledge.ts";
+import type { KnowledgeAudience, KnowledgeDocument } from "../domain/knowledge.ts";
 import { methodSourcePath, type MethodSource, type MethodSourceKind,
   type MethodSourceLocation } from "../domain/method-source.ts";
 import type { MethodRefusal } from "../domain/refusals.ts";
@@ -50,17 +50,23 @@ const decodeGroup = <Definition>(request: { readonly files: readonly CapturedSou
   });
 };
 
-const knowledgeDecoder: Decoder<KnowledgeDocument> = (source) => translated(source, () => {
-  const folder = source.path.split("/")[1] ?? "";
-  return { source: source.path, owner: source.owner,
-    audience: folder === "aidlc-shared" ? { kind: "shared" } : {
-      kind: "agent", agent: authoredValue(agentSlug(folder)) },
-  };
-});
+const SHARED_KNOWLEDGE_FOLDER = "aidlc-shared";
+
+const audienceOf = (request: { readonly folder: string;
+  readonly referenceKnowledge: ReadonlySet<string> }): KnowledgeAudience => {
+  if (request.folder === SHARED_KNOWLEDGE_FOLDER) return { kind: "shared" };
+  if (request.referenceKnowledge.has(request.folder)) return { kind: "reference" };
+  return { kind: "agent", agent: authoredValue(agentSlug(request.folder)) };
+};
+
+const knowledgeDecoder = (referenceKnowledge: ReadonlySet<string>): Decoder<KnowledgeDocument> =>
+  (source) => translated(source, () => ({ source: source.path, owner: source.owner,
+    audience: audienceOf({ folder: source.path.split("/")[1] ?? "", referenceKnowledge }) }));
 
 export const decodeAuthoredContent = (request: { readonly files: CapturedMethodFiles;
   readonly outliner: MarkdownOutliner; readonly parser: FrontmatterParser;
   readonly hooks: readonly HookDeclaration[]; readonly owner: Owner;
+  readonly referenceKnowledge: ReadonlySet<string>;
   readonly ruleLayer: (path: MethodSource["path"]) => RuleLayer | null }):
   Result<AuthoredContent, readonly MethodRefusal[]> => {
   const decode = <Definition>(group: { readonly files: readonly CapturedSourceFile[];
@@ -78,7 +84,7 @@ export const decodeAuthoredContent = (request: { readonly files: CapturedMethodF
     const layer = request.ruleLayer(source.path);
     return layer ? readRule({ source, raw, layer, parser: request.parser }) : accepted(null);
   } });
-  const knowledge = decode({ files: request.files.knowledge, kind: "knowledge", decode: knowledgeDecoder });
+  const knowledge = decode({ files: request.files.knowledge, kind: "knowledge", decode: knowledgeDecoder(request.referenceKnowledge) });
   const groups = [stages, agents, scopes, sensors, rules, knowledge];
   const issues = groups.flatMap((admission) => admission.ok ? [] : admission.refusal);
   if (!stages.ok || !agents.ok || !scopes.ok || !sensors.ok || !rules.ok || !knowledge.ok) {
@@ -98,5 +104,5 @@ export const decodeAuthoredContent = (request: { readonly files: CapturedMethodF
 export const decodeAuthoredCore = (request: { readonly files: CapturedMethodFiles;
   readonly outliner: MarkdownOutliner; readonly parser: FrontmatterParser;
   readonly hooks: readonly HookDeclaration[] }): Result<AuthoredContent, readonly MethodRefusal[]> =>
-  decodeAuthoredContent({ ...request, owner: { kind: "core" },
+  decodeAuthoredContent({ ...request, owner: { kind: "core" }, referenceKnowledge: new Set(),
     ruleLayer: (path) => ruleLayerFor({ path, policy: { kind: "core" } }) });

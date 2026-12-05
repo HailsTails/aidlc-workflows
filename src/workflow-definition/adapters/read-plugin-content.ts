@@ -53,6 +53,7 @@ export const readPluginContent = async (request: { readonly capture: CapturedPlu
   const decoded = decodeAuthoredContent({ files: request.capture.methodFiles,
     outliner: request.outliner, parser: request.parser, hooks: [],
     owner: { kind: "plugin", plugin: identity.value },
+    referenceKnowledge: new Set(manifest.value.aidlc.referenceKnowledge ?? []),
     ruleLayer: (path) => ruleLayerFor({ path,
       policy: { kind: "plugin", level: manifest.value.aidlc.rulesLevel ?? "team" } }) });
   if (!decoded.ok) return decoded;
