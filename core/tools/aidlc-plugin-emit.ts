@@ -34,6 +34,7 @@ import {
   assertPluginContentHasNoSymlinks,
   assertPluginCommands,
   assertSupportedPluginContributionPaths,
+  classifyPluginSourceFile,
   pluginMarketplaceIssue,
   scanPluginFiles,
   walkPluginFiles,
@@ -733,7 +734,10 @@ function copyPluginContent(
   for (const dir of CONTENT_DIRS) {
     const sourceDir = join(pluginRoot, dir);
     if (!existsSync(sourceDir)) continue;
-    for (const file of walkPluginFiles(sourceDir)) {
+    const runtimeFiles = walkPluginFiles(sourceDir).filter(
+      (file) => classifyPluginSourceFile({ pluginRoot, file }) === "runtime",
+    );
+    for (const file of runtimeFiles) {
       if (dir === "hooks" && bootstrapHooks.has(relative(sourceDir, file))) {
         throw new Error(
           `plugin '${basename(pluginRoot)}' ships hooks/${relative(sourceDir, file)}, which collides with the compose bootstrap the packager emits; rename it`,

@@ -93,8 +93,12 @@ shown above; VALIDATE, BUILD, and TEST reject alternatives such as
 `tools` lands CLI scripts in the harness `tools/` dir so a plugin can ship a
 **runnable sensor** (its manifest in `sensors/` + its script in `tools/`), an
 optional doctor check, and the scripts behind its commands (`commands`, below).
-Keep tests and fixtures in the plugin's top-level `tests/` directory, never
-inside `tools/`. Compose drops files under `tools/tests/`, `tools/__tests__/`,
+A unit test may sit beside its unit as `*.test.ts` or `*.spec.ts`, with its
+inputs under a `test-fixtures/` folder; the build leaves both out of every
+projection, and your own `bun test` runs them. Content tests stay in the
+plugin's top-level `tests/` directory.
+A `tests/`, `__tests__/` or `fixtures/` folder inside a content subtree is
+refused. Compose still drops files under `tools/tests/`, `tools/__tests__/`,
 or `tools/fixtures/`, plus co-located `*.test.ts` and `*.spec.ts` files, and
 records an advisory drop surfaced by `/aidlc --doctor`. It also scans the
 installed tools tree for payloads left by older compose versions; because those
@@ -721,8 +725,9 @@ Validation checks:
 - authored plugin content uses regular files and directories; symlinks under
   stages, scopes, agents, contributions, sensors, knowledge, tools, or hooks
   are rejected instead of being silently omitted or followed;
-- `tools/` contains no nested `tests/`, `fixtures/`, or `*.test.ts` payloads
-  that composition would copy into an install;
+- no content subtree holds a `tests/`, `__tests__/`, or `fixtures/` folder
+  (beside-the-unit `*.test.ts`, `*.spec.ts` and `test-fixtures/` are left out
+  of the build instead);
 - a vendored `hooks/compose.ts`, when present, is byte-identical to the
   template bundled with the validator. Absence is valid because plugin build
   injects the current template.
