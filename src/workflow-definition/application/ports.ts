@@ -9,6 +9,7 @@ import type { CoreContent, PluginSelection } from "../domain/method.ts";
 import type { PluginBuildTarget } from "../domain/authored-method.ts";
 export type { PluginBuildTarget, AuthoredCoreMethod, AuthoredPluginBuild } from "../domain/authored-method.ts";
 import type { MethodSource } from "../domain/method-source.ts";
+import type { PluginTokens } from "../domain/plugin-tokens.ts";
 import type { AuthoredBody } from "../domain/outline.ts";
 import type { MethodRefusal } from "../domain/refusals.ts";
 import type { SavedScope } from "../domain/scope.ts";
@@ -77,6 +78,7 @@ export type AuthoredContent = {
 export type ContributionReading = {
   readonly contribution: Contribution;
   readonly files: readonly MethodSource[];
+  readonly tokens: PluginTokens;
 };
 
 export interface MethodContentDecoder {

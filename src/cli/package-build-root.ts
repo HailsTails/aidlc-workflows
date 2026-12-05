@@ -209,9 +209,9 @@ const distributionBuild = (ports: {
     },
     plugins: {
       get directories() { return prepared?.plugins.plugins.map((plugin) => plugin.directory) ?? []; },
-      build: (request) => {
+      build: async (request) => {
         if (!prepared) return unavailable();
-        const built = ports.buildPlugins({ ...request, plugins: prepared.plugins.plugins });
+        const built = await ports.buildPlugins({ ...request, plugins: prepared.plugins.plugins });
         return built.ok ? accepted(undefined) : built;
       },
     },
@@ -242,8 +242,8 @@ const packageRoutes = ({ root, request, projection, packaging, pluginsFor, build
 
       const plugin = createPluginBuildRoute({ root, hosts: request.hosts.map((module) => module.host),
       terminal: request.platform.terminal, workingDirectory: request.workingDirectory,
-      emit: (plugin) => {
-        const emitted = plugins.project({ ...plugin, boundary: plugin.output });
+      emit: async (plugin) => {
+        const emitted = await plugins.project({ ...plugin, boundary: plugin.output });
         return emitted.ok ? accepted(undefined) : refused(emitted.refusal
           .map((failure) => "reason" in failure ? failure.reason : JSON.stringify(failure)).join("\n"));
       } });
@@ -289,6 +289,8 @@ export const createPackageBuildRoot: CreatePackageBuildRoot = (request) => {
     copyEraSource: new URL("../scripts/copy-era-files.json", request.sources.core) });
   let core: MethodReading<CoreBuild> | undefined;
   const plugins = createPluginBuildSession({ sources: request.sources.plugins, projector: projection.plugins,
+    documentFiles: request.platform.fileSystem,
+    commands: projection.nativeCommands,
     loadMethod: ({ core: loaded }) => loading.loadPlugins({ core: loaded, pluginsRoot: request.sources.plugins }),
     readTarget: ({ host }) => {
       const distribution = readDistribution({ host });
@@ -302,7 +304,7 @@ export const createPackageBuildRoot: CreatePackageBuildRoot = (request) => {
   };
   const projectHost = hostProjector({ projection, hosts: request.hosts, readDistribution,
     capture: sourceCapture.captureFullHost });
-  const pluginsFor = (terminal: Terminal): BuildPlugins => (build) => {
+  const pluginsFor = (terminal: Terminal): BuildPlugins => async (build) => {
     const captured = plugins.forBuild();
     return captured.ok ? createPluginBuilds({ terminal, ...captured.value })(build) : captured;
   };

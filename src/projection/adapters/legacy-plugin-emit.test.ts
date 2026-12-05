@@ -7,7 +7,7 @@ import { createLegacyPluginProjector } from "./legacy-plugin-emit.ts";
 const plugin = accept(pluginId("test-pro"));
 const identity = host({ name: "fixture", directory: ".fixture" });
 const unsupported = { host: identity, target: { format: "unsupported", manifestDir: ".fixture-plugin",
-  marketplaceDir: ".fixture-plugin", catalogue: "none" as const, installRoots: [] } };
+  marketplaceDir: ".fixture-plugin", catalogue: "none" as const, installRoots: [], rulesFolder: null } };
 const projector = createLegacyPluginProjector({ hookTemplates: new URL("file:///H:/unused-templates/") });
 
 test("an unsupported target is refused before the shipped emitter can touch the disk", () => {

@@ -3,6 +3,7 @@ import { sourcePath } from "../../kernel/values.ts";
 import { accepted, refused, type Result } from "../../kernel/result.ts";
 import type { MethodRefusal } from "../domain/refusals.ts";
 import { RULE_LEVELS } from "../domain/contribution.ts";
+import type { PluginTokens } from "../domain/plugin-tokens.ts";
 
 const kebab = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
@@ -13,6 +14,22 @@ const PluginCommandSchema = z.strictObject({
     { message: "Command script must be a portable source path." }),
   description: z.string().min(1),
 });
+
+const PluginTokenValuesSchema = z.record(
+  z.templateLiteral(["{{", z.string().regex(/^[A-Z][A-Z0-9_]*$/), "}}"]), z.string());
+
+const PluginTokensSchema = z.strictObject({ harness: z.record(kebab, PluginTokenValuesSchema).optional() })
+  .catchall(z.string())
+  .transform(({ harness, ...shared }, context): PluginTokens => {
+    const decoded = PluginTokenValuesSchema.safeParse(shared);
+    if (!decoded.success) {
+      decoded.error.issues.forEach((issue) => {
+        context.addIssue({ code: "custom", message: issue.message, path: issue.path, input: shared });
+      });
+      return z.NEVER;
+    }
+    return { shared: decoded.data, byHost: harness ?? {} };
+  });
 
 export const PluginManifestFileSchema = z.looseObject({
   name: kebab,
@@ -34,6 +51,7 @@ export const PluginManifestFileSchema = z.looseObject({
     }),
     commands: z.record(kebab, PluginCommandSchema).optional(),
     referenceKnowledge: z.array(kebab).optional(),
+    tokens: PluginTokensSchema.optional(),
   }),
 });
 

@@ -19,7 +19,8 @@ export const createAuthoredMethodReader = (request: {
     return accepted({ core: request.core.core,
       contributions: readings.flatMap((reading) => reading.ok ? [reading.value.contribution] : []),
       plugins: readings.flatMap((reading) => reading.ok
-        ? [{ plugin: reading.value.contribution.plugin, directory: reading.value.directory }] : []),
+        ? [{ plugin: reading.value.contribution.plugin, directory: reading.value.directory,
+          tokens: reading.value.tokens }] : []),
       saved: [], pins: [], files: [...request.core.files,
         ...readings.flatMap((reading) => reading.ok ? reading.value.files : [])] });
   },

@@ -81,6 +81,8 @@ frontmatter `name`. Plugin agent files follow the same rule:
   "aidlc": {
     // "marketplace": "acme-aidlc-plugins",  // a plugin someone else builds: its catalogue (section 9)
     // "rulesLevel": "team",           // memory/rules.md lands in team.md unless an install sets another (section 7)
+    // "tokens": { "{{OPERATOR}}": "the operator",                  // words the plugin's .md files use, per host where they differ
+    //   "harness": { "claude": { "{{WORKTREE_TOOL}}": "the EnterWorktree tool" } } },
     "contributes": {                  // which subtrees this plugin ships
       "stages": "stages/", "agents": "agents/", "scopes": "scopes/",
       "sensors": "sensors/", "knowledge": "knowledge/",
@@ -143,7 +145,7 @@ into a disposable candidate, runs the real compose hook twice, and requires a
 drop-free first pass, a clean post-compose graph containing the plugin stages
 and scopes, and a byte-stable second pass. `--with` composes the base's checkout into the candidate first. `--dist` is not supported; the tool refuses it.
 
-Contribution paths are plugin-relative and may not escape the plugin root. The top level is **lenient** (unknown keys preserved, for forward-compat and cross-tool tolerance); the `aidlc` block is **strict** (unknown keys rejected, to catch authoring typos). Projection still discovers content by directory convention (`stages/`, `sensors/`, `tools/`, `contributions/`, `scopes/`, `agents/`, `knowledge/`), so each declared value must equal its canonical directory; configurable routing is deferred. `memory` must be `memory/`, and a plugin that ships `memory/rules.md` names the level it lands at in `aidlc.rulesLevel` (`org`, `team` or `project`). Stage numbers are display-only, so a plugin claims no number range in the manifest. `overlays` is the manifest name for canonical `contributions/`, consumed by the merge rather than copied.
+Contribution paths are plugin-relative and may not escape the plugin root. The top level is **lenient** (unknown keys preserved, for forward-compat and cross-tool tolerance); the `aidlc` block is **strict** (unknown keys rejected, to catch authoring typos). Projection still discovers content by directory convention (`stages/`, `sensors/`, `tools/`, `contributions/`, `scopes/`, `agents/`, `knowledge/`), so each declared value must equal its canonical directory; configurable routing is deferred. `memory` must be `memory/`, and a plugin that ships `memory/rules.md` names the level it lands at in `aidlc.rulesLevel` (`org`, `team` or `project`). Stage numbers are display-only, so a plugin claims no number range in the manifest. `overlays` is the manifest name for canonical `contributions/`, consumed by the merge rather than copied. A plugin's built `.md` files name the host as core's do: `{{HARNESS_DIR}}`, `{{INVOKE}}`, `{{TOOL_PREFIX}}` and `{{TRUSTED_NAMESPACE}}` take each host's values, and `<host dir>/rules/` follows the host's rules folder. `aidlc.tokens` declares the plugin's own `{{NAME}}` words; a value under `aidlc.tokens.harness.<host>` replaces the shared one on that host.
 
 ## 4. Composition model
 

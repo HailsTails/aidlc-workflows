@@ -5,6 +5,7 @@ import type { CapturedPluginFiles } from "../application/ports.ts";
 import type { Contribution, ContributionDependency } from "../domain/contribution.ts";
 import { pluginId } from "../domain/identities.ts";
 import { methodSourcePath } from "../domain/method-source.ts";
+import { NO_PLUGIN_TOKENS } from "../domain/plugin-tokens.ts";
 import type { MethodRefusal } from "../domain/refusals.ts";
 import { authoredValue, translated } from "./authored-markdown.ts";
 import { readOverlay } from "./read-overlay.ts";
@@ -62,5 +63,6 @@ export const readContribution = async (request: { readonly capture: CapturedPlug
     overlays: overlays.flatMap((overlay) => overlay.ok ? [overlay.value.overlay] : []),
     tools: toolsOf({ capture: request.capture, reading: reading.value }),
   }, files: [...reading.value.files,
-    ...overlays.flatMap((overlay) => overlay.ok ? [overlay.value.file] : [])] });
+    ...overlays.flatMap((overlay) => overlay.ok ? [overlay.value.file] : [])],
+  tokens: reading.value.manifest.aidlc.tokens ?? NO_PLUGIN_TOKENS });
 };

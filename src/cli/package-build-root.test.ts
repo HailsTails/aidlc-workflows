@@ -25,6 +25,7 @@ import { createPackageBuildRoot as createRoot } from "./package-build-root.ts";
 import { createRecordingPluginProjector } from "../projection/fixtures/plugin-projector.fake.ts";
 import { readEveryEntry } from "../kernel/file-system-port.ts";
 import { pluginId } from "../workflow-definition/domain/identities.ts";
+import { NO_PLUGIN_TOKENS } from "../workflow-definition/domain/plugin-tokens.ts";
 import type { MethodRefusal } from "../workflow-definition/domain/refusals.ts";
 import type { ProjectionRefusal } from "../projection/domain/projection.ts";
 
@@ -1007,17 +1008,18 @@ test("the root exposes its plugin command without reading authored inputs for in
   expect(readTree).not.toHaveBeenCalled();
 });
 
-test("bulk plugin builds refuse before emission when no plugin Method was loaded", () => {
+test("bulk plugin builds refuse before emission when no plugin Method was loaded", async () => {
   const root = createPackageBuildRoot({ hosts: [distributionMembers()],
     platform: { fileSystem: createInMemoryFileSystem({ files: {} }), processRunner, yaml, digester, terminal },
     outliner, sources, runnerFrames });
-  expect(root.buildPlugins({ plugins: [], hosts: [], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/") }))
+  expect(await root.buildPlugins({ plugins: [], hosts: [], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/") }))
     .toEqual(refused([{ kind: "render-failed", concept: "host-data", name: "plugin-build",
       reason: "Load the plugin Method before building its projections." }]));
 });
 
 test("the real root binds its loaded plugin session to the injected projector and terminal adapter", async () => {
-  const fileSystem = createInMemoryFileSystem({ files });
+  const fileSystem = createInMemoryFileSystem({ files: { ...files,
+    "file:///output/plugins/test-pro/scratch/.claude-plugin/plugin.json": "{}" } });
   const recorded = createRecordingPluginProjector({ catalogues: [".scratch-plugin/marketplace.json"] });
   const terminal = createRecordingTerminal();
   const root = createRoot({ hosts: [distributionMembers()],
@@ -1025,8 +1027,8 @@ test("the real root binds its loaded plugin session to the injected projector an
     workingDirectory: new URL("file:///working/"), plugins: recorded });
   const core = accept(await root.loadCore());
   accept(await root.loadPlugins({ core }));
-  const plugin = { plugin: accept(pluginId("test-pro")), directory: "test-pro" };
-  expect(root.buildPlugins({ plugins: [plugin], hosts: [SCRATCH_HOST],
+  const plugin = { plugin: accept(pluginId("test-pro")), directory: "test-pro", tokens: NO_PLUGIN_TOKENS };
+  expect(await root.buildPlugins({ plugins: [plugin], hosts: [SCRATCH_HOST],
     output: new URL("file:///output/"), boundary: new URL("file:///boundary/") })).toEqual(accepted({
       emitted: [new URL("file:///output/plugins/test-pro/scratch/")],
       catalogues: [".scratch-plugin/marketplace.json"],
@@ -1053,7 +1055,8 @@ test("bulk plugin builds preserve the distribution reader's KernelRefusal before
     outliner, sources, runnerFrames });
   const core = accept(await root.loadCore());
   accept(await root.loadPlugins({ core }));
-  expect(root.buildPlugins({ plugins: [{ plugin: accept(pluginId("test-pro")), directory: "test-pro" }],
+  expect(await root.buildPlugins({ plugins: [{ plugin: accept(pluginId("test-pro")), directory: "test-pro",
+    tokens: NO_PLUGIN_TOKENS }],
     hosts: [SCRATCH_HOST], output: new URL("file:///H:/output/"), boundary: new URL("file:///H:/output/") }))
     .toEqual(refused([{ kind: "invalid-path", base: "project", raw: "../outside" }]));
   expect(terminal.output()).toEqual([]);

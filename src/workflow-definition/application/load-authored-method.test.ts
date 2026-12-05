@@ -9,6 +9,7 @@ import { methodSliceFixture } from "../fixtures/method.fixture.ts";
 import type { MethodContentDecoder } from "./ports.ts";
 import type { CompileMethod } from "./use-cases.ts";
 import { loadPluginMethod } from "./load-authored-method.ts";
+import { NO_PLUGIN_TOKENS } from "../domain/plugin-tokens.ts";
 
 const core: CoreContent = { stages: [], agents: [], scopes: [], memberships: [], freeformDefaults: [],
   sensors: [], rules: [], knowledge: [], hooks: [] };
@@ -22,7 +23,7 @@ test("plugin loading compiles captured contributions once with repository select
   } });
   const decodeCore = mock<MethodContentDecoder["decodeCore"]>(async () => accepted({ core, files: [] }));
   const decodeContribution = mock<MethodContentDecoder["decodeContribution"]>(async () =>
-    accepted({ contribution, files: [] }));
+    accepted({ contribution, files: [], tokens: NO_PLUGIN_TOKENS }));
   const compile = mock<CompileMethod["compile"]>(() => accepted(methodSliceFixture));
   expect(await loadPluginMethod({ core: { method: methodSliceFixture, authored: core, sources: [] },
     pluginsRoot: new URL("file:///plugins/"), reader, decoder: { decodeCore, decodeContribution },

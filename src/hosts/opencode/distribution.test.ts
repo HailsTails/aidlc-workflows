@@ -47,7 +47,7 @@ test("OpenCode declares its exact roots, authored history and native plugin disc
     native: { replacements: [], copyOnly: [], permissions: { kind: "authored" } },
     plugin: {
       format: "store", manifestDir: ".opencode-plugin", marketplaceDir: ".opencode-plugin", catalogue: "none",
-      installRoots: [".aidlc", ".gitignore", ".opencode", "AGENTS.md", "aidlc", "opencode.json"],
+      installRoots: [".aidlc", ".gitignore", ".opencode", "AGENTS.md", "aidlc", "opencode.json"], rulesFolder: null,
     },
   }));
 });

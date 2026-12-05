@@ -30,6 +30,14 @@ const COMMAND_MANIFEST = `{${COMMAND_MANIFEST_FIELDS} }`;
 
 const COMMAND_MANIFEST_AS_READ = `{${COMMAND_MANIFEST_FIELDS}, "dependencies": ["core"] }`;
 
+const TOKEN_MANIFEST = `{
+  "name": "rin", "version": "1.0.0", "description": "Rin", "dependencies": ["core"],
+  "aidlc": { "contributes": {}, "tokens": {
+    "{{OPERATOR}}": "the operator", "{{WORKTREE_TOOL}}": "git worktree add",
+    "harness": { "claude": { "{{WORKTREE_TOOL}}": "the EnterWorktree tool" } }
+  } }
+}`;
+
 const READABLE_MANIFESTS = [
   {
     shape: "the test-pro manifest, keeping keys AI-DLC does not read",
@@ -44,6 +52,30 @@ const READABLE_MANIFESTS = [
 ];
 
 const REFUSED_MANIFESTS = [
+  {
+    shape: "a shared token not written as {{NAME}}",
+    text: `{
+      "name": "rin", "version": "1.0.0", "description": "Rin",
+      "aidlc": { "contributes": {}, "tokens": { "{{operator}}": "the operator" } }
+    }`,
+    issues: [{ code: "custom", path: ["aidlc", "tokens", "{{operator}}"] }],
+  },
+  {
+    shape: "a host token not written as {{NAME}}",
+    text: `{
+      "name": "rin", "version": "1.0.0", "description": "Rin",
+      "aidlc": { "contributes": {}, "tokens": { "harness": { "claude": { "WORKTREE_TOOL": "x" } } } }
+    }`,
+    issues: [{ code: "invalid_key", path: ["aidlc", "tokens", "harness", "claude", "WORKTREE_TOOL"] }],
+  },
+  {
+    shape: "a token value that is not text",
+    text: `{
+      "name": "rin", "version": "1.0.0", "description": "Rin",
+      "aidlc": { "contributes": {}, "tokens": { "{{OPERATOR}}": 1 } }
+    }`,
+    issues: [{ code: "invalid_type", path: ["aidlc", "tokens", "{{OPERATOR}}"] }],
+  },
   {
     shape: "a misspelt key in the aidlc block",
     text: `{
@@ -145,6 +177,13 @@ describe("PluginManifestFileSchema", () => {
       success: false,
       error: { issues },
     });
+  });
+});
+
+test("reads a plugin's tokens as shared values and each host's own values", () => {
+  expect(PluginManifestFileSchema.parse(JSON.parse(TOKEN_MANIFEST)).aidlc.tokens).toEqual({
+    shared: { "{{OPERATOR}}": "the operator", "{{WORKTREE_TOOL}}": "git worktree add" },
+    byHost: { claude: { "{{WORKTREE_TOOL}}": "the EnterWorktree tool" } },
   });
 });
 

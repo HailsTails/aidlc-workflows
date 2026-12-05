@@ -49,13 +49,13 @@ type PluginRoutePorts = {
   readonly root: Pick<PackageBuildRoot, "loadCore" | "loadPlugins">;
   readonly hosts: readonly HostIdentity[];
   readonly emit: (request: { readonly plugin: LoadedPlugin; readonly host: HostIdentity;
-    readonly output: URL; readonly reviewerAgents: ReadonlySet<string> }) => Result<void, string>;
+    readonly output: URL; readonly reviewerAgents: ReadonlySet<string> }) => Promise<Result<void, string>>;
   readonly workingDirectory: URL; readonly terminal: Terminal;
 };
 
-const emitSelected = ({ ports, args, catalogue }: { readonly ports: PluginRoutePorts; readonly args: {
+const emitSelected = async ({ ports, args, catalogue }: { readonly ports: PluginRoutePorts; readonly args: {
   readonly plugin: string; readonly harness: string; readonly output: string;
-}; readonly catalogue: LoadedPlugins }): Result<void, string> => {
+}; readonly catalogue: LoadedPlugins }): Promise<Result<void, string>> => {
   const selected = selectedPlugin(catalogue, args.plugin);
   if (!selected.ok) return selected;
   const host = ports.hosts.find((candidate) => candidate.distribution === args.harness);
@@ -74,7 +74,7 @@ export const createPluginBuildRoute = (ports: PluginRoutePorts): CommandRoute =>
     if (!identity.ok) return failed(ports.terminal, identity.refusal);
     const catalogue = await pluginCatalogue(ports.root);
     if (!catalogue.ok) return failed(ports.terminal, catalogue.refusal);
-    const emitted = emitSelected({ ports, args: args.value, catalogue: catalogue.value });
+    const emitted = await emitSelected({ ports, args: args.value, catalogue: catalogue.value });
     return emitted.ok ? 0 : failed(ports.terminal, emitted.refusal);
   },
 });

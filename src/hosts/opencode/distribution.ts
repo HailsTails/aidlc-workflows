@@ -1,3 +1,4 @@
+import { OPENCODE_HOST_DATA } from "./host-data.ts";
 import type { HostDistribution } from "../../packaging/domain/payload.ts";
 import { accepted, type Result } from "../../kernel/result.ts";
 import { contentHash, projectPath, type ContentHash, type KernelRefusal } from "../../kernel/values.ts";
@@ -75,6 +76,7 @@ export const openCodeDistribution = (): Result<HostDistribution, KernelRefusal> 
     plugin: {
       format: "store", manifestDir: ".opencode-plugin", marketplaceDir: ".opencode-plugin", catalogue: "none",
       installRoots: [".aidlc", ".gitignore", ".opencode", "AGENTS.md", "aidlc", "opencode.json"],
+      rulesFolder: OPENCODE_HOST_DATA.rulesFolder,
     },
   });
 };

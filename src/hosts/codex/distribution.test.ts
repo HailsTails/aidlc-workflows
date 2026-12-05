@@ -56,7 +56,7 @@ test("Codex declares its exact roots, authored history and native plugin discove
     native: { replacements: [], copyOnly: [], permissions: { kind: "host-line", line: codexNativePermissionsLine } },
     plugin: {
       format: "store", manifestDir: ".codex-plugin", marketplaceDir: ".agents/plugins", catalogue: "written",
-      installRoots: [".agents", ".codex", ".gitignore", "AGENTS.md", "aidlc"],
+      installRoots: [".agents", ".codex", ".gitignore", "AGENTS.md", "aidlc"], rulesFolder: "aidlc-rules",
     },
   }));
 });

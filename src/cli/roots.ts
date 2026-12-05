@@ -160,7 +160,7 @@ export type PluginsBuilt = {
 
 export type BuildPlugins = (
   request: PluginsBuildRequest,
-) => Result<PluginsBuilt, readonly (KernelRefusal | ProjectionRefusal)[]>;
+) => Promise<Result<PluginsBuilt, readonly (KernelRefusal | ProjectionRefusal)[]>>;
 
 export type BuildRoutesRequest = {
   readonly resolveModelCap: ResolveModelCap;

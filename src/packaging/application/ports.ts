@@ -123,7 +123,7 @@ export type DistributionPayloads = (request: {
 export interface DistributionPlugins {
   readonly directories: readonly string[];
   build(request: { readonly hosts: readonly HostIdentity[]; readonly output: URL; readonly boundary: URL }):
-    Result<void, readonly DistributionBuildFailure[]>;
+    Promise<Result<void, readonly DistributionBuildFailure[]>>;
 }
 
 export type DistributionTargets = {
