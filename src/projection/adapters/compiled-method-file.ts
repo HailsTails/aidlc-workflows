@@ -41,6 +41,7 @@ const compiledStageSchema = z.strictObject({
   ["reviewer_max_iterations"]: z.number().int().positive().optional(),
   ["review_class"]: z.enum(["adversarial", "advisory"]).optional(),
   ["summary_confirmation"]: z.enum(["required", "if-present"]).optional(),
+  ["approval_mode"]: z.literal("autonomous").optional(),
   inputs: z.string(), outputs: z.string(),
   ["rules_in_context"]: z.array(resolvedRuleSchema),
   ["sensors_applicable"]: z.array(resolvedSensorSchema),
@@ -128,6 +129,7 @@ const stageFile = (request: CompiledMethodRequest, entry: GraphEntry): CompiledS
     ...priorFields(stage), ...reviewerFields(stage),
     ["summary_confirmation"]: stage.summaryConfirmation === "none"
       ? undefined : stage.summaryConfirmation,
+    ["approval_mode"]: stage.approval === "autonomous" ? "autonomous" : undefined,
     inputs: stage.briefing.inputs, outputs: stage.briefing.outputs,
     ["rules_in_context"]: resolvedRules(request, node),
     ["sensors_applicable"]: resolvedSensors(request, node),

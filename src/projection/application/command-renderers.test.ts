@@ -20,7 +20,7 @@ const stage: Stage = {
   owner: { kind: "core" }, execution: { trigger: "always", condition: "A feature request" },
   participation: { mode: "inline", lead: { kind: "conductor" }, supports: [] },
   cardinality: { kind: "once" }, workspace: "read-only", produces: [], consumes: [],
-  requires: [], sensors: [], review: null, summaryConfirmation: "none",
+  requires: [], sensors: [], review: null, summaryConfirmation: "none", approval: "human",
   activation: { kind: "always" }, composerPrior: null, requiredSections: [],
   briefing: { inputs: "Intent", outputs: "Requirements", instructions: { text: "", headings: [] } },
 };

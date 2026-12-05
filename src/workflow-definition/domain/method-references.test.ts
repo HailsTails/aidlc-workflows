@@ -11,7 +11,7 @@ const requirements: Stage = {
   participation: { mode: "inline", lead: { kind: "conductor" }, supports: [] },
   cardinality: { kind: "once" }, workspace: "read-only",
   produces: [{ artifact: artifact("requirements"), obligation: "required", unitKinds: "all" }],
-  consumes: [], requires: [], sensors: [], review: null, summaryConfirmation: "none",
+  consumes: [], requires: [], sensors: [], review: null, summaryConfirmation: "none", approval: "human",
   activation: { kind: "always" }, composerPrior: null, requiredSections: [],
   briefing: { inputs: "Intent", outputs: "Requirements", instructions: { text: "", headings: [] } },
 };

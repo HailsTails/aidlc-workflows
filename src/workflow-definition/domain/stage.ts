@@ -62,6 +62,8 @@ export type ReviewPolicy = {
 
 export type SummaryConfirmation = "required" | "if-present" | "none";
 
+export type StageApproval = "human" | "autonomous";
+
 export type StageActivation =
   | { readonly kind: "always" }
   | { readonly kind: "producer-in-plan"; readonly artifact: ArtifactName };
@@ -100,6 +102,7 @@ export type Stage = {
   readonly sensors: readonly SensorId[];
   readonly review: ReviewPolicy | null;
   readonly summaryConfirmation: SummaryConfirmation;
+  readonly approval: StageApproval;
   readonly activation: StageActivation;
   readonly composerPrior: ComposerPrior | null;
   readonly requiredSections: readonly string[];

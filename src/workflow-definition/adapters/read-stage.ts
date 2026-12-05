@@ -65,8 +65,9 @@ const composerPriorOf = (file: StageFile): Stage["composerPrior"] => {
 };
 
 const deliveryOf = (file: StageFile): Pick<Stage,
-  "review" | "summaryConfirmation" | "activation" | "composerPrior" | "requiredSections"> => ({
+  "review" | "summaryConfirmation" | "approval" | "activation" | "composerPrior" | "requiredSections"> => ({
   review: reviewOf(file), summaryConfirmation: file.summary_confirmation ?? "none",
+  approval: file.approval_mode ?? "human",
   activation: file.when
     ? { kind: "producer-in-plan" as const,
       artifact: authoredValue(artifactName(file.when["producer-in-plan"])) }
@@ -107,7 +108,7 @@ export const readStage = (request: {
     reserved: STAGE_RESERVED_KEYS,
     strings: ["slug", "number", "name", "plugin", "phase", "execution", "condition",
       "lead_agent", "mode", "for_each", "reviewer", "review_artifact", "review_class",
-      "summary_confirmation", "inputs", "outputs"] });
+      "summary_confirmation", "approval_mode", "inputs", "outputs"] });
   if (!decoded.ok) return decoded;
   const { file, body: authoredText } = decoded.value;
   if (source.path.split("/").at(-1) !== `${file.slug}.md`) {

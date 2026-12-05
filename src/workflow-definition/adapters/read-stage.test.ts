@@ -48,3 +48,13 @@ test("a mismatched source filename refuses the stage identity", () => {
       slug: "requirements-analysis" }],
   });
 });
+
+test("a stage nobody answers carries an autonomous approval, and every other stage a human one", () => {
+  const autonomous = { parse: () => accepted({ ...parser.parse().value, ["approval_mode"]: "autonomous" }) };
+
+  const authored = accept(readStage({ source, raw, outliner, parser: autonomous }));
+  const unstated = accept(readStage({ source, raw, outliner, parser }));
+
+  expect(authored.stage.approval).toBe("autonomous");
+  expect(unstated.stage.approval).toBe("human");
+});

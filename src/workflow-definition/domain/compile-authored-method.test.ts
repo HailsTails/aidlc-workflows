@@ -18,7 +18,7 @@ const coreStage: Stage = { slug: stage("prepare"),
   participation: { mode: "inline", lead: { kind: "conductor" }, supports: [] },
   cardinality: { kind: "once" }, workspace: "read-only", produces: [{
     artifact: artifact("prepared"), obligation: "required", unitKinds: "all" }],
-  consumes: [], requires: [], sensors: [], review: null, summaryConfirmation: "none",
+  consumes: [], requires: [], sensors: [], review: null, summaryConfirmation: "none", approval: "human",
   activation: { kind: "always" }, composerPrior: null, requiredSections: [],
   briefing: { inputs: "Request", outputs: "Prepared work", instructions } };
 const core: CoreContent = { stages: [coreStage], agents: [], scopes: [], memberships: [],
