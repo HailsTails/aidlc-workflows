@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { goldenDrift } from "../domain/golden.ts";
+import { goldenDrift, goldenGroupOf } from "../domain/golden.ts";
 import { goldenSource, type GoldenLayout } from "./golden-files.ts";
 
 const SANDBOX = join(import.meta.dir, "../../../.cache/gate-tests", randomUUID());
@@ -17,6 +17,7 @@ const layoutIn = (name: string): GoldenLayout => ({
   root: join(SANDBOX, name),
   outputRoots: ["dist", "dist-release"],
   harnesses: () => ["claude", "codex"],
+  groupOf: goldenGroupOf,
   storeDirectory: "tests/golden",
 });
 
