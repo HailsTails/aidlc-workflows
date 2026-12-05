@@ -12,6 +12,7 @@ import type { CommandSource, CommandSourceRequest } from "./commands.ts";
 import type { CompiledMethodRequest } from "./compiled-method.ts";
 import type { HostSourceCapture } from "./host-sources.ts";
 import type { PluginAgentModels } from "./plugin-agents.ts";
+import type { PluginRuntimeCompiler } from "./plugin-runtimes.ts";
 import type { PluginProjector } from "./plugins.ts";
 import type { HostSurfaceProjection } from "./host-surface.ts";
 import type { RuntimeProjection, RuntimeReading } from "./runtime.ts";
@@ -27,6 +28,7 @@ export interface BuildProjection {
   readonly nativeCommands: NativeCommandRoutes;
   readonly plugins: PluginProjector;
   readonly pluginAgentModels: PluginAgentModels;
+  readonly pluginRuntimeCompiler: PluginRuntimeCompiler;
   readonly readNeutral: NeutralReading;
   readonly projectDocuments: DocumentProjection;
   readonly projectSettings: SettingsProjection;

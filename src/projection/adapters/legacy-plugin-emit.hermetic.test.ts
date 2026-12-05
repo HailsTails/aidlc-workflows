@@ -29,7 +29,7 @@ test("the registered bridge emits the real first-party plugin into kernel scratc
   expect(projector.project({ plugin, host: claude, target,
     pluginFolder: new URL("../../../plugins/test-pro/", import.meta.url),
     output, boundary: scratch, reviewerAgents: new Set(["aidlc-product-lead-agent", "aidlc-architecture-reviewer-agent"]),
-  })).toEqual({ ok: true, value: output });
+  })).toEqual({ ok: true, value: { output, contents: output } });
   const manifest = accept(await fileSystem.readFile({ file: new URL(".claude-plugin/plugin.json", output) }));
   expect(manifest).toEqual({ kind: "bytes", bytes: expect.any(Uint8Array) });
   expect(await fileSystem.readFile({ file: new URL(".aidlc-plugin/plugin.json", output) }))

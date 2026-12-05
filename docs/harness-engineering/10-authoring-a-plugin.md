@@ -556,6 +556,17 @@ first-party `dist/plugins/<name>/<harness>/` trees, so its byte-parity guard als
 guards external builds. Publish the output to a git repo with semver tags and a
 `marketplace.json`; teams then install through the host's native commands.
 
+The repository packager bundles the packages a plugin module imports, so an
+install needs no `npm install`. A `tools/` or `hooks/` module that imports a
+package keeps its path as an export facade over `<stem>.runtime.js`, with a
+compiler-generated `<stem>.runtime.d.ts`. Running the original path keeps its
+entry-point status and module URL; an `import.meta` use bundling would change
+refuses the build. When exported types depend on a package, its declarations,
+package identity and license ship under
+`tools/<plugin>-runtime-types/node_modules/<package>/`. These are generated:
+edit the authored module and rebuild. The standalone `plugin build` does not
+bundle packages.
+
 The host shows your plugin under the names you chose: the plugin is the
 manifest `name`, listed in a catalogue named by `aidlc.marketplace`, or by the
 plugin's own name when you leave that out. The `aidlc` namespace is AI-DLC's own

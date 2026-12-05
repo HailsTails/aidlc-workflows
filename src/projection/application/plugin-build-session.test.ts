@@ -32,7 +32,8 @@ const methodFailure = refused([{ kind: "invalid-file" as const,
 const fixture = () => {
   const loadMethod = mock<PluginSessionPorts["loadMethod"]>().mockResolvedValue(accepted(initial));
   const readTarget = mock<PluginSessionPorts["readTarget"]>().mockReturnValue(accepted(target));
-  const project = mock<PluginSessionPorts["projector"]["project"]>().mockReturnValue(accepted(emission.output));
+  const project = mock<PluginSessionPorts["projector"]["project"]>().mockReturnValue(accepted({ output: emission.output,
+    contents: emission.output }));
   const writeCatalogues = mock<PluginSessionPorts["projector"]["writeCatalogues"]>()
     .mockReturnValue(accepted([".first-plugin/marketplace.json"]));
   const readTree = mock<PluginSessionPorts["documentFiles"]["readTree"]>().mockResolvedValue(accepted({
@@ -43,9 +44,14 @@ const fixture = () => {
     .mockImplementation(({ text }) => accepted({ text, tier: null }));
   const writeNativeAgent = mock<PluginSessionPorts["agentModels"]["writeNativeAgent"]>()
     .mockReturnValue(accepted(null));
+  const runtimeCompiler: PluginSessionPorts["runtimeCompiler"] = {
+    scan: () => ({ imports: [], exports: [], hasUnsupportedImportMeta: false, hasPackageImports: false }),
+    declare: () => refused("no declarations in this fixture"),
+    bundle: async () => refused("no bundles in this fixture"),
+  };
   const session = createPluginBuildSession({ loadMethod, readTarget, projector: { project, writeCatalogues },
     sources: new URL("file:///plugins/"), documentFiles: { readTree, writeFile },
-    agentModels: { placeModel, writeNativeAgent },
+    agentModels: { placeModel, writeNativeAgent }, runtimeCompiler,
     commands: { prefix: "aidlc-run", namespace: "aidlc" } });
   return { session, loadMethod, readTarget, project, writeCatalogues, readTree, writeFile, placeModel };
 };
