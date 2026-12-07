@@ -1,3 +1,4 @@
+import hone from "./hone.eslint.mjs";
 // Flat ESLint config for the passing-typescript fixture. v10's flat
 // config is the only supported form in this version. Empty rules
 // object so the file lints clean (zero errors, zero warnings),
@@ -12,4 +13,5 @@ export default [
 			"no-unused-vars": "off",
 		},
 	},
+	...hone,
 ];

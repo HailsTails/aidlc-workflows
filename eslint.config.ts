@@ -15,6 +15,7 @@ const config: Linter.Config[] = [
   ...cleanZoneCommentsConfig(),
   ...boundaryConfig,
   ...cleanZoneConfig(disciplines),
+  ...disciplines,
 ];
 
 export default config;

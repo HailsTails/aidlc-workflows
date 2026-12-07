@@ -1,3 +1,4 @@
+import hone from "./hone.eslint.mjs";
 // Flat ESLint config for the failing-linter fixture. v10 flat-config
 // only. The `no-unused-vars` rule is set to ERROR (severity 2) so the
 // per-sensor script's errorCount aggregation > 0 and the dispatcher
@@ -12,4 +13,5 @@ export default [
 			"no-unused-vars": "error",
 		},
 	},
+	...hone,
 ];
