@@ -71,6 +71,7 @@ export type PluginValidationRule =
   | "contribution-path"
   | "stage-body"
   | "tools-payload"
+  | "content-payload"
   | "compose-template-missing"
   | "compose-hook-stale"
   | "compose-hook-absent"
@@ -554,6 +555,42 @@ export function walkPluginFiles(dir: string): string[] {
     );
   }
   return scan.files;
+}
+
+export function classifyPluginSourceFile({
+  pluginRoot,
+  file,
+}: {
+  readonly pluginRoot: string;
+  readonly file: string;
+}): "runtime" | "test" | "test-fixture" | "unsupported" {
+  const segments = relative(pluginRoot, file).split(sep);
+  const filename = segments.at(-1) ?? "";
+  if (segments.includes("test-fixtures")) return "test-fixture";
+  if (segments.some((segment) => ["tests", "__tests__", "fixtures"].includes(segment))) {
+    return "unsupported";
+  }
+  return /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(filename) ? "test" : "runtime";
+}
+
+function validateRuntimeContentPayload(
+  root: string,
+  findings: MutableFindings,
+): void {
+  PLUGIN_SYMLINK_SCAN_DIRS.filter((directory) => directory !== ".aidlc-plugin")
+    .flatMap((directory) => scanPluginFiles(join(root, directory)).files)
+    .filter((file) => classifyPluginSourceFile({ pluginRoot: root, file }) === "unsupported")
+    .forEach((file) => {
+      const displayFile = posixRelative(root, file);
+      const contentRoot = displayFile.split("/")[0] ?? "";
+      addError(
+        findings,
+        displayFile,
+        contentRoot === "tools" ? "tools-payload" : "content-payload",
+        `unclassified test or fixture directory under ${contentRoot}/`,
+        `Move maintained fixtures under test-fixtures/ or move unrelated content outside ${contentRoot}/.`,
+      );
+    });
 }
 
 function validatePluginContentSymlinks(
@@ -1483,29 +1520,6 @@ function validateAgents(
   }
 }
 
-function validateTools(
-  root: string,
-  findings: MutableFindings,
-): void {
-  const toolsRoot = join(root, "tools");
-  for (const file of scanPluginFiles(toolsRoot).files) {
-    const rel = posixRelative(toolsRoot, file);
-    const segments = rel.split("/");
-    const filename = segments.at(-1) ?? "";
-    const hasPayloadDir = segments
-      .slice(0, -1)
-      .some((segment) => segment === "tests" || segment === "fixtures");
-    if (!hasPayloadDir && !filename.endsWith(".test.ts")) continue;
-    addError(
-      findings,
-      posixRelative(root, file),
-      "tools-payload",
-      "non-tool test or fixture payload under tools/ would be copied into every install",
-      "Move tests and fixtures to the plugin-root tests/ directory.",
-    );
-  }
-}
-
 function validateComposeHook(
   root: string,
   findings: MutableFindings,
@@ -1593,6 +1607,7 @@ export function validatePluginRoot(
 
   const { pluginName, base } = validateManifest(root, findings);
   validatePluginContentSymlinks(root, findings);
+  validateRuntimeContentPayload(root, findings);
   const context = options.stageContext ?? { agents: pluginAgentRoster(root) };
   const baseCheckout = options.baseRoot === undefined
     ? null
@@ -1612,7 +1627,6 @@ export function validatePluginRoot(
   validateContributions(root, pluginName, findings, options.coreStageSlugs, options.coreAgentSlugs);
   validateScopes(root, pluginName, findings, base, baseCheckout?.stages ?? null, options.coreStageSlugs);
   validateAgents(root, pluginName, findings);
-  validateTools(root, findings);
   validateMemory(root, findings);
   const composeHook = validateComposeHook(
     root,

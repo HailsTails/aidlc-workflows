@@ -93,8 +93,12 @@ shown above; VALIDATE, BUILD, and TEST reject alternatives such as
 `tools` lands CLI scripts in the harness `tools/` dir so a plugin can ship a
 **runnable sensor** (its manifest in `sensors/` + its script in `tools/`), an
 optional doctor check, and the scripts behind its commands (`commands`, below).
-Keep tests and fixtures in the plugin's top-level `tests/` directory, never
-inside `tools/`. Compose drops files under `tools/tests/`, `tools/__tests__/`,
+A unit test may sit beside its unit as `*.test.ts` or `*.spec.ts`, with its
+inputs under a `test-fixtures/` folder; the build leaves both out of every
+projection, and your own `bun test` runs them. Content tests stay in the
+plugin's top-level `tests/` directory.
+A `tests/`, `__tests__/` or `fixtures/` folder inside a content subtree is
+refused. Compose still drops files under `tools/tests/`, `tools/__tests__/`,
 or `tools/fixtures/`, plus co-located `*.test.ts` and `*.spec.ts` files, and
 records an advisory drop surfaced by `/aidlc --doctor`. It also scans the
 installed tools tree for payloads left by older compose versions; because those
@@ -548,9 +552,22 @@ harness you publish. `<harness>` is the name `aidlc config --harness` takes; the
 two Kiro names keep their folder names in the output: `kiro` (Kiro IDE and Kiro
 CLI v3) builds `dist/kiro-ide/`, and `kiro-v2` (Kiro CLI (V2)) builds
 `dist/kiro/`. The repository packager uses the same emitter to build
-first-party `dist/plugins/<name>/<harness>/` trees, so its byte-parity guard also
-guards external builds. Publish the output to a git repo with semver tags and a
+first-party copy-channel `dist/plugins/<name>/<harness>/` trees, so its byte-parity
+guard also guards external builds, and native `dist-release/plugins/<name>/<harness>/`
+trees. In a native tree, core engine invocations in the plugin's instructions and
+hook registrations run the installed `aidlc` command instead of Bun. Publish the output to a git repo with semver tags and a
 `marketplace.json`; teams then install through the host's native commands.
+
+The repository packager bundles the packages a plugin module imports, so an
+install needs no `npm install`. A `tools/` or `hooks/` module that imports a
+package keeps its path as an export facade over `<stem>.runtime.js`, with a
+compiler-generated `<stem>.runtime.d.ts`. Running the original path keeps its
+entry-point status and module URL; an `import.meta` use bundling would change
+refuses the build. When exported types depend on a package, its declarations,
+package identity and license ship under
+`tools/<plugin>-runtime-types/node_modules/<package>/`. These are generated:
+edit the authored module and rebuild. The standalone `plugin build` does not
+bundle packages.
 
 The host shows your plugin under the names you chose: the plugin is the
 manifest `name`, listed in a catalogue named by `aidlc.marketplace`, or by the
@@ -721,8 +738,9 @@ Validation checks:
 - authored plugin content uses regular files and directories; symlinks under
   stages, scopes, agents, contributions, sensors, knowledge, tools, or hooks
   are rejected instead of being silently omitted or followed;
-- `tools/` contains no nested `tests/`, `fixtures/`, or `*.test.ts` payloads
-  that composition would copy into an install;
+- no content subtree holds a `tests/`, `__tests__/`, or `fixtures/` folder
+  (beside-the-unit `*.test.ts`, `*.spec.ts` and `test-fixtures/` are left out
+  of the build instead);
 - a vendored `hooks/compose.ts`, when present, is byte-identical to the
   template bundled with the validator. Absence is valid because plugin build
   injects the current template.

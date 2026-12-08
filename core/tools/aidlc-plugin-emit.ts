@@ -34,6 +34,7 @@ import {
   assertPluginContentHasNoSymlinks,
   assertPluginCommands,
   assertSupportedPluginContributionPaths,
+  classifyPluginSourceFile,
   pluginMarketplaceIssue,
   scanPluginFiles,
   walkPluginFiles,
@@ -75,6 +76,7 @@ export interface BuildPluginProjectionOptions {
   lockTimeoutMs?: number;
   // Set only by the repository packager, for this repository's own plugins/.
   firstParty?: boolean;
+  channel?: "copy" | "native";
 }
 
 export interface PluginProjectionResult {
@@ -111,6 +113,7 @@ const CONTENT_DIRS = [
   "agents",
   "knowledge",
   "memory",
+  "hooks",
 ] as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -658,12 +661,17 @@ export function droppedPluginRegistrations(
   return owned;
 }
 
+function nativeStoreSync(target: PluginTarget): string {
+  return `AIDLC_HARNESS_DIR=${target.harnessLeaf} AIDLC_HARNESS_NAME=${target.harnessName} ${trustedCommand("plugin sync")}`;
+}
+
 function writeHookWiring(
   pluginName: string,
   hostName: string,
   outDir: string,
   pluginDir: string,
   target: PluginTarget,
+  channel: "copy" | "native",
 ): void {
   if (target.kind === "kiro") return;
   if (target.kind === "kiro-ide") {
@@ -672,7 +680,9 @@ function writeHookWiring(
     writeFileSync(join(outDir, registration.path), registration.text);
     return;
   }
-  const command = composeCommand(target, hostName);
+  const command = channel === "native" && target.kind === "store"
+    ? nativeStoreSync(target)
+    : composeCommand(target, hostName);
   if (target.kind === "cursor") {
     writeFileSync(
       join(pluginDir, "hooks", "hooks.json"),
@@ -724,11 +734,23 @@ function copyPluginContent(
   outDir: string,
   target: PluginTarget,
   reviewers: ReadonlySet<string>,
+  templateHooksDir: string,
 ): void {
+  const bootstrapHooks = new Set(
+    readdirSync(templateHooksDir).filter((file) => file !== "compose.ts"),
+  );
   for (const dir of CONTENT_DIRS) {
     const sourceDir = join(pluginRoot, dir);
     if (!existsSync(sourceDir)) continue;
-    for (const file of walkPluginFiles(sourceDir)) {
+    const runtimeFiles = walkPluginFiles(sourceDir).filter(
+      (file) => classifyPluginSourceFile({ pluginRoot, file }) === "runtime",
+    );
+    for (const file of runtimeFiles) {
+      if (dir === "hooks" && bootstrapHooks.has(relative(sourceDir, file))) {
+        throw new Error(
+          `plugin '${basename(pluginRoot)}' ships hooks/${relative(sourceDir, file)}, which collides with the compose bootstrap the packager emits; rename it`,
+        );
+      }
       const outputDir =
         target.kind === "cursor" && dir === "agents"
           ? join(outDir, "aidlc", "agents")
@@ -971,8 +993,14 @@ export function buildPluginProjection(
         options.templateHooksDir,
         options.target,
       );
-      writeHookWiring(pluginName, host.plugin, outDir, pluginDir, options.target);
-      copyPluginContent(pluginRoot, pluginDir, options.target, reviewers);
+      writeHookWiring(pluginName, host.plugin, outDir, pluginDir, options.target, options.channel ?? "copy");
+      copyPluginContent(
+        pluginRoot,
+        pluginDir,
+        options.target,
+        reviewers,
+        options.templateHooksDir,
+      );
 
       return {
         pluginName,

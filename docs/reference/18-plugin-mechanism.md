@@ -2,7 +2,7 @@
 
 > Audience: Tier 2/3 (team adopter, framework contributor).
 
-> **Path convention.** `<harness-dir>/` below = the harness's runtime dir (`.claude` / `.codex` / `.kiro` / `.aidlc` / `.cursor`); `plugins/<name>/` = the authored plugin source; `dist/plugins/<name>/<harness>/` = the ignored local host-plugin projection emitted by `bun scripts/package.ts`.
+> **Path convention.** `<harness-dir>/` below = the harness's runtime dir (`.claude` / `.codex` / `.kiro` / `.aidlc` / `.cursor`); `plugins/<name>/` = the authored plugin source; `dist/plugins/<name>/<harness>/` = the ignored local copy-channel host-plugin projection emitted by `bun scripts/package.ts`; `dist-release/plugins/<name>/<harness>/` = its native-channel projection, with native command invocations.
 
 This chapter is the canonical reference for the **AIDLC plugin** system: an optional, owned, versioned set of contributions - new stages, agents, scopes, sensors, doctor checks, and *additive modifications to existing core stages* - authored once as a harness-neutral tree and **emitted as a real host plugin** for each harness. A plugin never edits `core/`; a disabled plugin's files stay installed, but its stages and scopes are filtered out of the graph and its merged contributions are stripped from core stages, so the workflow runs as bare core. The system generalizes the one proven edit-free seam (phase rules composed additively) to every surface, and delivers it through each host's own plugin machinery rather than a bespoke installer. Cross-link to [Stage Definition](15-stage-definition.md) (the stage frontmatter a plugin authors, including `plugin`/`number`/`when`), [Engine and Skill System](17-skill-system.md) (the graph the composer feeds and the orchestrator routes off), [Artifact Vocabulary](16-artifact-vocabulary.md) (the namespacing rule), and the authoring walkthrough [Authoring a Plugin](../harness-engineering/10-authoring-a-plugin.md).
 
@@ -59,7 +59,9 @@ plugins/<name>/
   agents/<plugin>-<role>-agent.md        # ✅ NEW agents (stem == frontmatter name)
   scopes/<plugin>-<name>.md              # ✅ NEW scopes (stem == frontmatter name)
   knowledge/<agent-slug>/…               # ✅ per-agent METHODOLOGY knowledge
+  hooks/…                                # ✅ hook files, shipped beside the compose bootstrap (a file named like `aidlc-plugin-compose.ts` is refused)
   tests/                                 # the plugin's own content validation (integration tier)
+  **/*.test.ts, **/test-fixtures/        # unit tests beside their units; never projected
   memory/rules.md                        # house rules, one section at the plugin's level (section 7)
   memory/phases/<phase>.md               # phase rules, one section in that phase's rule file (section 7)
 ```
@@ -81,6 +83,8 @@ frontmatter `name`. Plugin agent files follow the same rule:
   "aidlc": {
     // "marketplace": "acme-aidlc-plugins",  // a plugin someone else builds: its catalogue (section 9)
     // "rulesLevel": "team",           // memory/rules.md lands in team.md unless an install sets another (section 7)
+    // "tokens": { "{{OPERATOR}}": "the operator",                  // words the plugin's .md files use, per host where they differ
+    //   "harness": { "claude": { "{{WORKTREE_TOOL}}": "the EnterWorktree tool" } } },
     "contributes": {                  // which subtrees this plugin ships
       "stages": "stages/", "agents": "agents/", "scopes": "scopes/",
       "sensors": "sensors/", "knowledge": "knowledge/",
@@ -143,7 +147,7 @@ into a disposable candidate, runs the real compose hook twice, and requires a
 drop-free first pass, a clean post-compose graph containing the plugin stages
 and scopes, and a byte-stable second pass. `--with` composes the base's checkout into the candidate first. `--dist` is not supported; the tool refuses it.
 
-Contribution paths are plugin-relative and may not escape the plugin root. The top level is **lenient** (unknown keys preserved, for forward-compat and cross-tool tolerance); the `aidlc` block is **strict** (unknown keys rejected, to catch authoring typos). Projection still discovers content by directory convention (`stages/`, `sensors/`, `tools/`, `contributions/`, `scopes/`, `agents/`, `knowledge/`), so each declared value must equal its canonical directory; configurable routing is deferred. `memory` must be `memory/`, and a plugin that ships `memory/rules.md` names the level it lands at in `aidlc.rulesLevel` (`org`, `team` or `project`). Stage numbers are display-only, so a plugin claims no number range in the manifest. `overlays` is the manifest name for canonical `contributions/`, consumed by the merge rather than copied.
+Contribution paths are plugin-relative and may not escape the plugin root. The top level is **lenient** (unknown keys preserved, for forward-compat and cross-tool tolerance); the `aidlc` block is **strict** (unknown keys rejected, to catch authoring typos). Projection still discovers content by directory convention (`stages/`, `sensors/`, `tools/`, `contributions/`, `scopes/`, `agents/`, `knowledge/`), so each declared value must equal its canonical directory; configurable routing is deferred. `memory` must be `memory/`, and a plugin that ships `memory/rules.md` names the level it lands at in `aidlc.rulesLevel` (`org`, `team` or `project`). Stage numbers are display-only, so a plugin claims no number range in the manifest. `overlays` is the manifest name for canonical `contributions/`, consumed by the merge rather than copied. A plugin's built `.md` files name the host as core's do: `{{HARNESS_DIR}}`, `{{INVOKE}}`, `{{TOOL_PREFIX}}` and `{{TRUSTED_NAMESPACE}}` take each host's values, and `<host dir>/rules/` follows the host's rules folder. `aidlc.tokens` declares the plugin's own `{{NAME}}` words; a value under `aidlc.tokens.harness.<host>` replaces the shared one on that host.
 
 ## 4. Composition model
 

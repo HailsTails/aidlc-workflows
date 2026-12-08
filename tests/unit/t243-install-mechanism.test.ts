@@ -112,6 +112,7 @@ import {
 import { EARLIER_KIRO_IDE_DROPS } from "../harness/earlier-kiro-plugin-drops.ts";
 import { HARNESS_MATRIX } from "../harness/harness-matrix.ts";
 import { typedHarnessName } from "../../core/tools/aidlc-runtime-paths.ts";
+import { HOSTS } from "../../src/cli/host-table.ts";
 
 setDefaultTimeout(NATIVE_FIXTURE_SETUP_TIMEOUT_MS);
 
@@ -9208,11 +9209,7 @@ describe("t243 projection channel", () => {
   // Each harness is an independent projection contract. Keeping seven full
   // filesystem scans inside one default five-second case timed out on Windows.
   // Retain the same checks and deadline for each actual harness.
-  const distributions = readdirSync(join(REPO_ROOT, "dist-release"), {
-    withFileTypes: true,
-  })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  const distributions = HOSTS.map((module) => module.host.distribution);
   for (const harness of distributions) {
     test(`copy projections stay Bun-invoked while release projections are native (${harness})`, async () => {
       const copy = join(REPO_ROOT, "dist", harness);

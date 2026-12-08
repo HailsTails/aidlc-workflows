@@ -656,6 +656,68 @@ describe("t315 standalone plugin builder", () => {
     expect(treeDiff(join(EXPECTED_ROOT, "claude"), outDir, asShippedBuild("claude"))).toEqual([]);
   });
 
+  test("a plugin's own hook files ship beside the compose bootstrap", () => {
+    const pluginRoot = copyPlugin("own-hooks");
+    const hook = join(pluginRoot, "hooks", "guards", "guard-x.mjs");
+    mkdirSync(dirname(hook), { recursive: true });
+    writeFileSync(hook, "export {};\n");
+    const outDir = join(scratch, "own-hooks-output");
+
+    const result = run([pluginRoot, "claude", outDir, "--json"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(join(outDir, "hooks", "guards", "guard-x.mjs"), "utf-8")).toBe("export {};\n");
+    expect(existsSync(join(outDir, "hooks", "compose.ts"))).toBe(true);
+  });
+
+  test("maintained tests and fixtures stay in source and out of the projection", () => {
+    const pluginRoot = copyPlugin("source-only-content");
+    const toolsRoot = join(pluginRoot, "tools");
+    mkdirSync(join(toolsRoot, "test-fixtures"), { recursive: true });
+    mkdirSync(join(pluginRoot, "hooks"), { recursive: true });
+    writeFileSync(join(toolsRoot, "probe.ts"), "export const runtimeSentinel = true;\n");
+    writeFileSync(join(toolsRoot, "probe.test.ts"), "export const testSentinel = true;\n");
+    writeFileSync(join(toolsRoot, "probe.spec.ts"), "export const specSentinel = true;\n");
+    writeFileSync(join(toolsRoot, "test-fixtures", "input.json"), "{}\n");
+    writeFileSync(join(pluginRoot, "hooks", "guard-x.test.mjs"), "export {};\n");
+    const outDir = join(scratch, "source-only-output");
+
+    const result = run([pluginRoot, "claude", outDir, "--json"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(join(outDir, "tools", "probe.ts"), "utf-8")).toBe("export const runtimeSentinel = true;\n");
+    expect([join("tools", "probe.test.ts"), join("tools", "probe.spec.ts"), join("tools", "test-fixtures"),
+      join("hooks", "guard-x.test.mjs")].filter((path) => existsSync(join(outDir, path)))).toEqual([]);
+  });
+
+  test("a test folder outside test-fixtures refuses the build before output creation", () => {
+    const pluginRoot = copyPlugin("unclassified-tests");
+    mkdirSync(join(pluginRoot, "tools", "__tests__"), { recursive: true });
+    writeFileSync(join(pluginRoot, "tools", "__tests__", "probe.ts"), "export {};\n");
+    const outDir = join(scratch, "unclassified-tests-output");
+
+    const result = run([pluginRoot, "claude", outDir, "--json"]);
+
+    expect(result.status).toBe(1);
+    expect((JSON.parse(result.stdout) as { errors: Array<{ rule: string; file: string }> }).errors)
+      .toContainEqual(expect.objectContaining({ rule: "tools-payload", file: "tools/__tests__/probe.ts" }));
+    expect(existsSync(outDir)).toBe(false);
+  });
+
+  test("a plugin hook named like a compose bootstrap file refuses the build", () => {
+    const pluginRoot = copyPlugin("bootstrap-named-hook");
+    mkdirSync(join(pluginRoot, "hooks"), { recursive: true });
+    writeFileSync(join(pluginRoot, "hooks", "aidlc-plugin-compose.ts"), "export {};\n");
+    const outDir = join(scratch, "bootstrap-named-hook-output");
+
+    const result = run([pluginRoot, "cursor", outDir, "--json"]);
+
+    expect(result.status).not.toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "ships hooks/aidlc-plugin-compose.ts, which collides with the compose bootstrap the packager emits",
+    );
+  });
+
   test("validation errors refuse the build with exit 1", () => {
     const pluginRoot = copyPlugin("invalid-plugin");
     rmSync(join(pluginRoot, ".aidlc-plugin", "plugin.json"));

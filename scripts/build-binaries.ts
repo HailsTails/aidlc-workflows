@@ -32,6 +32,7 @@ import { releaseBuildVersion, VERSION_ID_PATTERN } from "../core/tools/aidlc-cha
 import { targetTriple } from "../core/tools/aidlc-install-paths.ts";
 import { hooksHealthDir } from "../core/tools/aidlc-lib.ts";
 import { DEFAULT_SUBPROCESS_TIMEOUT_MS, LONG_SUBPROCESS_TIMEOUT_MS } from "../core/tools/aidlc-runtime-budget.ts";
+import { HOSTS } from "../src/cli/host-table.ts";
 
 // The version every built artifact must report: the source version, or the
 // preview id a release build stamps through AIDLC_BUILD_VERSION.
@@ -100,9 +101,7 @@ const DEFAULT_ENTRY = join(
 const DEFAULT_OUT_DIR = join(REPO_ROOT, "build", "binaries");
 const RUNTIME_ASSET_ROOT = join(REPO_ROOT, "dist-release", "claude", ".claude");
 function runtimeDistributions(): string[] {
-  return readdirSync(join(REPO_ROOT, "dist-release"), {
-    withFileTypes: true,
-  }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  return HOSTS.map((module) => module.host.distribution).toSorted();
 }
 const MIN_CROSS_BYTES = 10 * 1024 * 1024;
 const DEV_SPAWN_MARKER = "/* dev-mode bun spawn */";
