@@ -63,7 +63,7 @@ const retainFailure = (root: string, command: Command, result: CommandResult): C
   const path = join(mkdtempSync(join(parent, "failure-")), "output.log");
   const header = `${command.label}: exit ${result.exitCode}\n`;
   writeFileSync(path, header + failureOutput(result.output));
-  console.error(`gate · failure evidence · ${path}`);
+  console.error(`gate Â· failure evidence Â· ${path}`);
   return result;
 };
 
