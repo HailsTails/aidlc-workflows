@@ -14,9 +14,9 @@ const trackedText = (request: { readonly path: string }): string =>
 
 const HONE_PACKAGE_NAME = "@hailstails/hone";
 
-const HONE_PACKAGE_VERSION = "1.2.0";
+const HONE_PACKAGE_VERSION = "3.0.0";
 
-const HONE_PACKAGE_INTEGRITY = "sha512-pfVsYHImPDTjRwAJpoCbMSywCZA8Ha8qT1nZsfi870LysWHTO0kP523IHvuSm2HkGOg6VRHfQD6DnFXWtgcnfw==";
+const HONE_PACKAGE_INTEGRITY = "sha512-hBI0+GqzyOLgEPMhfmcfTSLedbbRuG77/0+U98iJsLt/rAtiVV81xXwd7UJQ9PczUftBf6wN5fbePxv/o96YDg==";
 
 const CONDITIONAL_KEY_LINE = /^\s*(?:-\s+)?["']?if["']?\s*:/m;
 
@@ -96,7 +96,7 @@ describe("the fork as a consumer of the pinned @hailstails/hone release (CD-47: 
 
   it("locks the registry release to its integrity", () => {
     expect(trackedText({ path: "bun.lock" })).toContain(`"${HONE_PACKAGE_NAME}": ["${HONE_PACKAGE_NAME}@${HONE_PACKAGE_VERSION}", `);
-    expect(trackedText({ path: "bun.lock" })).toContain(`"bin": { "hone": "core/check/tool-command.js" } }, "${HONE_PACKAGE_INTEGRITY}"],`);
+    expect(trackedText({ path: "bun.lock" })).toContain(`"bin": { "hone": "src/hone.js" } }, "${HONE_PACKAGE_INTEGRITY}"],`);
   });
 
   it("checks the fork itself with the pinned release, measured from the pull request's base, in the source-checks job", () => {
@@ -107,6 +107,10 @@ describe("the fork as a consumer of the pinned @hailstails/hone release (CD-47: 
     const manifest = developmentManifestSchema.parse(JSON.parse(trackedText({ path: "package.json" })));
     expect(manifest.scripts["hone:check"]).toBe("hone check --repo .");
     expect(manifest.scripts["hone:project"]).toBe("hone project --repo .");
+    expect(manifest.scripts["hone:upgrade"]).toBe("hone upgrade --repo .");
+    expect(manifest.scripts["hone:record-debt"]).toBe("hone record-debt --repo .");
+    expect(manifest.scripts["hone:prune-debt"]).toBe("hone prune-debt --repo .");
+    expect(manifest.scripts["hone:authorise"]).toBe("hone authorise --repo .");
   });
 
   it("names Hone as the fork's constitution engine, measured from the main branch", () => {
@@ -116,17 +120,15 @@ describe("the fork as a consumer of the pinned @hailstails/hone release (CD-47: 
     });
   });
 
-  it("keeps no discipline-exceptions.json beside the split layout, which Hone would refuse", () => {
-    expect(() => trackedText({ path: "discipline-exceptions.json" })).toThrow();
-  });
+  it.each(["disciplines.json", "discipline-exceptions.json", "discipline-exceptions/file-carve-outs/cd-5.json"])(
+    "keeps no version 1 file once Hone's upgrade has run: %s",
+    (path) => {
+      expect(() => trackedText({ path })).toThrow();
+    },
+  );
 
-  it.each([
-    "discipline-exceptions/authorised-locations/cd-5.json",
-    "discipline-exceptions/authorised-locations/cd-19.json",
-    "discipline-exceptions/file-carve-outs/cd-5.json",
-    "discipline-exceptions/file-carve-outs/cd-19.json",
-  ])("keeps its exception records in Hone's split layout: %s", (path) => {
-    expect(JSON.parse(trackedText({ path }))).toMatchObject({ version: 1, exceptions: expect.any(Array) });
+  it("selects its checks in hone.config.json", () => {
+    expect(JSON.parse(trackedText({ path: "hone.config.json" }))).toMatchObject({ version: 2, checks: expect.any(Object) });
   });
 
   it("leaves the core's source out of the constitution audit's scope, since the fork no longer carries it", () => {

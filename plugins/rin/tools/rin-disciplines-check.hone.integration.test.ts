@@ -28,7 +28,11 @@ const insideRepository = ({
 const installedPackage = ({ name }: { readonly name: string }): string =>
   pathOperations.resolve({ segments: [import.meta.dirname, "..", "..", "..", "node_modules", ...name.split("/")] });
 
-const CLOCK_SELECTED = `${JSON.stringify({ version: 1, ruleSets: {}, clauses: { "CD-17#clock-sources": "audit" } }, null, 2)}\n`;
+const LOOP_SELECTED = `${JSON.stringify({ version: 2, ruleSets: {}, checks: { "loop-keyword#loop-statement": "walker" } }, null, 2)}\n`;
+
+const LOOPING_TOTAL = "export const total = (values: readonly number[]): number => {\n  let sum = 0;\n  for (const value of values) {\n    sum += value;\n  }\n  return sum;\n};\n";
+
+const COMPLIANT_TOTAL = "export const total = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0);\n";
 
 const VENDORED_PASSING_CHECK = 'process.stdout.write("verdict: pass\\n");\n';
 
@@ -45,13 +49,13 @@ const REPLACED_PACKAGE_FIXTURES: readonly ReplacedPackageFixture[] = [
 
 const created: HermeticGitRepository[] = [];
 
-const consumerWith = ({ clockSource }: { readonly clockSource: string }): HermeticGitRepository => {
+const consumerWith = ({ totalSource }: { readonly totalSource: string }): HermeticGitRepository => {
   const repository = createHermeticGitRepository({ namePrefix: "rin-hone-consumer-" });
   created.push(repository);
   repository.writeFile({ relativePath: ".gitignore", body: "node_modules/\ntools/\n" });
-  repository.writeFile({ relativePath: "disciplines.json", body: CLOCK_SELECTED });
+  repository.writeFile({ relativePath: "hone.config.json", body: LOOP_SELECTED });
   files.mkdir(insideRepository({ repository, segments: ["src"] }));
-  repository.writeFile({ relativePath: "src/clock.ts", body: clockSource });
+  repository.writeFile({ relativePath: "src/total.ts", body: totalSource });
   repository.commitAll({ message: "consumer" });
   return repository;
 };
@@ -73,9 +77,12 @@ const installPackage = ({ repository, name }: { readonly repository: HermeticGit
   copyTree({ from: installedPackage({ name }), to: insideRepository({ repository, segments: ["node_modules", ...name.split("/")] }) });
 };
 
+const HONE_RUNTIME_PACKAGES = ["@hailstails/hone", "jsonc-parser", "zod", "typescript"] as const;
+
 const installHone = ({ repository }: { readonly repository: HermeticGitRepository }): void => {
-  installPackage({ repository, name: "@hailstails/hone" });
-  installPackage({ repository, name: "typescript" });
+  HONE_RUNTIME_PACKAGES.forEach((name) => {
+    installPackage({ repository, name });
+  });
 };
 
 const writeVendoredCopy = ({ repository }: { readonly repository: HermeticGitRepository }): void => {
@@ -118,13 +125,12 @@ describe("rin's disciplines check against the installed @hailstails/hone release
   test(
     "runs hone check from node_modules/@hailstails/hone and carries its failing report",
     () => {
-      const repository = consumerWith({ clockSource: "export const startedAt = Date.now();\n" });
+      const repository = consumerWith({ totalSource: LOOPING_TOTAL });
       installHone({ repository });
 
       expect(checkedOutcome({ repository })).toEqual({
         kind: "failed",
-        report:
-          "findings (1)\nCD-17#clock-sources audit src/clock.ts:1:0 export const startedAt = Date.now();\nreadFirst (2)\nStart from each rule's Spirit below. disciplines.assessment.md, where this repository records its own causes, forward goal and steps for a clause, is not written yet; node_modules/@hailstails/hone/ADOPTING.md#5a-write-the-assessment says how to write it.\nCD-17#clock-sources: read node_modules/@hailstails/hone/rules/CD-17/README.md#spirit\nverdict: fail\n",
+        report: expect.stringMatching(/^findings \(1\)\nloop-keyword#loop-statement walker src\/total\.ts:3:0 for \(const value of values\) \{ [\s\S]*\nverdict: fail\n$/),
       });
     },
     TEST_TIMEOUT_MILLISECONDS,
@@ -133,7 +139,7 @@ describe("rin's disciplines check against the installed @hailstails/hone release
   test(
     "passes once the code complies",
     () => {
-      const repository = consumerWith({ clockSource: "export const startedAt = 0;\n" });
+      const repository = consumerWith({ totalSource: COMPLIANT_TOTAL });
       installHone({ repository });
 
       expect(checkedOutcome({ repository })).toEqual({ kind: "passed" });
@@ -144,7 +150,7 @@ describe("rin's disciplines check against the installed @hailstails/hone release
   test(
     "prefers the @hailstails/hone package to a vendored copy beside it",
     () => {
-      const repository = consumerWith({ clockSource: "export const startedAt = Date.now();\n" });
+      const repository = consumerWith({ totalSource: LOOPING_TOTAL });
       installHone({ repository });
       writeVendoredCopy({ repository });
 
@@ -156,7 +162,7 @@ describe("rin's disciplines check against the installed @hailstails/hone release
   test(
     "runs a vendored copy when no package is installed, and never counts its pass",
     () => {
-      const repository = consumerWith({ clockSource: "export const startedAt = 0;\n" });
+      const repository = consumerWith({ totalSource: COMPLIANT_TOTAL });
       writeVendoredCopy({ repository });
 
       expect(checkedOutcome({ repository })).toMatchObject({
@@ -170,7 +176,7 @@ describe("rin's disciplines check against the installed @hailstails/hone release
   test.each(REPLACED_PACKAGE_FIXTURES)(
     "names the move to @hailstails/hone when only the old $name package is installed",
     (replaced) => {
-      const repository = consumerWith({ clockSource: "export const startedAt = 0;\n" });
+      const repository = consumerWith({ totalSource: COMPLIANT_TOTAL });
       writeReplacedPackage({ repository, replaced });
 
       expect(checkedOutcome({ repository })).toMatchObject({

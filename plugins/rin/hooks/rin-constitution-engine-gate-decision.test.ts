@@ -24,9 +24,9 @@ const COMPLETION_INPUT = hookInputOf({ command: COMPLETION_COMMAND });
 
 const FAILING_REPORT = [
   "findings (1)",
-  "CD-15#loops audit src/loop.ts:1:0 let total = 0;",
+  "loop-keyword#loop-statement walker src/loop.ts:1:0 let total = 0;",
   "forfeited (1)",
-  "CD-19#import-boundaries audit file-carve-out src/old.ts",
+  "src/old.ts outside-import-past-a-boundary#import-or-require: 2 findings",
   "verdict: fail",
   "",
 ].join("\n");
@@ -100,11 +100,11 @@ describe("constitutionGateDecisionOf", () => {
       reason: [
         "Blocked: stage completion refused. Hone fails on this tree:",
         "  findings (1)",
-        "    CD-15#loops audit src/loop.ts:1:0 let total = 0;",
+        "    loop-keyword#loop-statement walker src/loop.ts:1:0 let total = 0;",
         "  forfeited (1)",
-        "    CD-19#import-boundaries audit file-carve-out src/old.ts",
-        "To fix findings: change the code, or record an exception in discipline-exceptions.json, or in the discipline's file under discipline-exceptions/ in Hone's split layout, with a whyChain written to node_modules/@hailstails/hone/docs/why-chain-contract.md: five whys chained cause to cause, a rootCause, its rootCheck, a readback and an owner.",
-        "To fix forfeited: the carved-out file was touched, so make the whole file comply and delete its carve-out (CD-46).",
+        "    src/old.ts outside-import-past-a-boundary#import-or-require: 2 findings",
+        "To fix findings: change the code, or answer each finding with a record in hone-records/ written by `npm run --silent hone:record-debt` or `npm run --silent hone:authorise`, never by hand.",
+        "To fix forfeited: the change touched a file whose debt it now owes, so make that file comply and run `npm run --silent hone:prune-debt`.",
         "",
       ].join("\n"),
     });
