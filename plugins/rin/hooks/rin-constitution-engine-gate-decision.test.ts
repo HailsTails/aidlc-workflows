@@ -103,8 +103,8 @@ describe("constitutionGateDecisionOf", () => {
         "    loop-keyword#loop-statement walker src/loop.ts:1:0 let total = 0;",
         "  forfeited (1)",
         "    src/old.ts outside-import-past-a-boundary#import-or-require: 2 findings",
-        "To fix findings: change the code, or answer each finding with a record in hone-records/ written by hone record-debt or hone authorise, never by hand.",
-        "To fix forfeited: the change touched a file whose debt it now owes, so make that file comply and run hone prune-debt.",
+        "To fix findings: change the code, or answer each finding with a record in hone-records/ written by `npm run --silent hone:record-debt` or `npm run --silent hone:authorise`, never by hand.",
+        "To fix forfeited: the change touched a file whose debt it now owes, so make that file comply and run `npm run --silent hone:prune-debt`.",
         "",
       ].join("\n"),
     });

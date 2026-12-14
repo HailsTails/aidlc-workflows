@@ -52,6 +52,12 @@ const CHECK_COMMAND_TEXT = "npm run --silent hone:check";
 
 const PROJECT_COMMAND_TEXT = "npm run --silent hone:project";
 
+const RECORD_DEBT_COMMAND_TEXT = "npm run --silent hone:record-debt";
+
+const PRUNE_DEBT_COMMAND_TEXT = "npm run --silent hone:prune-debt";
+
+const AUTHORISE_COMMAND_TEXT = "npm run --silent hone:authorise";
+
 const SECTION_HEADER = /^([a-z]+(?:-[a-z]+)*) \(\d+\)$/;
 
 const VERDICT_LINE_PREFIX = "verdict: ";
@@ -60,16 +66,16 @@ const FINDING_LINE = /^(\S+) (\S+) (.+?):(\d+):(\d+)(?: (.*))?$/;
 
 const SECTION_REMEDIES: Readonly<Record<FailingSectionName, string>> = {
   findings:
-    "change the code, or answer each finding with a record in hone-records/ written by hone record-debt or hone authorise, never by hand.",
-  stale: "remove the records that answer nothing with hone prune-debt.",
-  forfeited: "the change touched a file whose debt it now owes, so make that file comply and run hone prune-debt.",
+    `change the code, or answer each finding with a record in hone-records/ written by \`${RECORD_DEBT_COMMAND_TEXT}\` or \`${AUTHORISE_COMMAND_TEXT}\`, never by hand.`,
+  stale: `remove the records that answer nothing with \`${PRUNE_DEBT_COMMAND_TEXT}\`.`,
+  forfeited: `the change touched a file whose debt it now owes, so make that file comply and run \`${PRUNE_DEBT_COMMAND_TEXT}\`.`,
   unrecorded:
     "remove the ignore, suppression, inline disable, config override or command-line option that weakens a selected check, or answer it with a record in hone-records/.",
   misnamed: "use the check names each line gives, in hone.config.json and hone-records/.",
   refused: "correct each record in hone-records/ as its line says.",
   unmeasured:
     "set constitution.baseRevision in harness.config.json, or project the engine it names with the project command and commit the projection.",
-  "projection-problems": `run \`${PROJECT_COMMAND_TEXT}\` and commit the hone.eslint files it writes.`,
+  "projection-problems": `run \`${PROJECT_COMMAND_TEXT}\` and commit the hone.<engine>.mjs files it writes.`,
 };
 
 const isFailingSection = (

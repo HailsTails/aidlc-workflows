@@ -108,6 +108,9 @@ describe("the fork as a consumer of the pinned @hailstails/hone release (CD-47: 
     expect(manifest.scripts["hone:check"]).toBe("hone check --repo .");
     expect(manifest.scripts["hone:project"]).toBe("hone project --repo .");
     expect(manifest.scripts["hone:upgrade"]).toBe("hone upgrade --repo .");
+    expect(manifest.scripts["hone:record-debt"]).toBe("hone record-debt --repo .");
+    expect(manifest.scripts["hone:prune-debt"]).toBe("hone prune-debt --repo .");
+    expect(manifest.scripts["hone:authorise"]).toBe("hone authorise --repo .");
   });
 
   it("names Hone as the fork's constitution engine, measured from the main branch", () => {
