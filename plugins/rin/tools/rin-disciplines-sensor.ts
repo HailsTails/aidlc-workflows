@@ -28,7 +28,7 @@ const unverifiedWireOf = ({ reason }: { readonly reason: string }): DisciplinesS
 });
 
 const findingNoticeLineOf = ({ finding }: { readonly finding: DisciplinesFinding }): string =>
-  `${finding.clause} ${finding.file}:${String(finding.line)}:${String(finding.column)} ${finding.snippet}`;
+  `${finding.check} ${finding.file}:${String(finding.line)}:${String(finding.column)} ${finding.snippet}`;
 
 const writerNoticeOf = ({ findings }: { readonly findings: readonly DisciplinesFinding[] }): string => {
   const listed = findings.slice(0, WRITER_NOTICE_FINDING_LIMIT).map((finding) => findingNoticeLineOf({ finding }));
