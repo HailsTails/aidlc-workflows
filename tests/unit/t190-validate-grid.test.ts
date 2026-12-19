@@ -1,4 +1,4 @@
-// covers: function:validateGrid, function:validateScope, subcommand:aidlc-graph:validate-grid
+// covers: function:validateGrid, function:validateScope, function:planChangeStarvation, subcommand:aidlc-graph:validate-grid
 //
 // t190 - the P1 arbitrary-grid validator (adaptive workflows).
 //
@@ -47,9 +47,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  loadGraph,
+  planChangeStarvation,
   validateGrid,
   validateScope,
 } from "../../dist/claude/.claude/tools/aidlc-graph.ts";
+import { loadScopeMapping } from "../../dist/claude/.claude/tools/aidlc-lib.ts";
 import { AIDLC_SRC } from "../harness/fixtures.ts";
 
 setDefaultTimeout(NATIVE_FIXTURE_SETUP_TIMEOUT_MS);
@@ -591,5 +594,87 @@ describe("t190 validate-grid --custom names every stage a plan skips, with the s
     expect(fresh.plan_changes?.skip).toEqual(["reverse-engineering", "deployment-execution"]);
     expect((fresh.plan_changes?.skip ?? []).filter((slug) => !named(fresh).includes(display.get(slug) ?? slug)))
       .toEqual(["reverse-engineering"]);
+  });
+});
+
+// recompose refuses a change on its new strict errors, and a person's skip names the stages those errors are about,
+// from one check: the two can never disagree.
+describe("t190 a plan change's new strict errors and the stages they name", () => {
+  test("for every stock scope and each stage it runs, its skip names exactly the stages its new errors name, in stage order", () => {
+    let withReaders = 0;
+    for (const [scope, def] of Object.entries(loadScopeMapping())) {
+      for (const stage of loadGraph()) {
+        if (def.stages[stage.slug] !== "EXECUTE") continue;
+        const { errors, stages } = planChangeStarvation((slug) => def.stages[slug], "", { skip: [stage.slug], add: [] }, `recomposed ${scope}`);
+        const named = errors.flatMap((error) => /^Stage "([^"]+)"/.exec(error)?.[1] ?? []);
+        expect(stages, `${scope} without ${stage.slug}`).toEqual([...new Set(named)]);
+        if (stages.length > 0) withReaders++;
+      }
+    }
+    expect(withReaders).toBeGreaterThan(0);
+    const feature = loadScopeMapping().feature.stages;
+    expect(planChangeStarvation((slug) => feature[slug], "", { skip: ["infrastructure-design"], add: [] }, "recomposed feature").stages)
+      .toEqual(["deployment-pipeline", "environment-provisioning", "observability-setup", "incident-response"]);
+  });
+
+  // The skip line names, after "the documents from", only the skipped stages whose documents the named stages lose.
+  test("the skipped stages whose documents those stages lose are exactly the skipped producers its new errors name", () => {
+    const feature = loadScopeMapping().feature.stages;
+    const starved = (skip: string[]): { errors: string[]; from?: string[] } =>
+      planChangeStarvation((slug) => feature[slug], "", { skip, add: [] }, "recomposed feature");
+    for (const skip of [
+      ["infrastructure-design", "incident-response"], ["incident-response", "infrastructure-design"],
+      ["nfr-requirements", "nfr-design"], ["code-generation", "build-and-test"], ["deployment-execution"], ["incident-response"],
+    ]) {
+      const { errors, from } = starved(skip);
+      const producers = new Set(errors.flatMap((error) => /whose producer\(s\) \[([^\]]*)\]/.exec(error)?.[1].split(", ") ?? []));
+      expect(from, skip.join(" and ")).toEqual(skip.filter((slug) => producers.has(slug)));
+    }
+    expect(starved(["infrastructure-design", "incident-response"]).from).toEqual(["infrastructure-design"]);
+    expect(starved(["nfr-requirements", "nfr-design"]).from).toEqual(["nfr-requirements", "nfr-design"]);
+    expect(starved(["incident-response"]).from).toEqual([]);
+  });
+});
+
+// The line that sums up a plan before the person approves it says the printed
+// summary's stage and approval counts, and the work is created with the stages
+// the plan runs after Initialization. So the summary holds that count and no
+// count of the whole grid, which takes in the Initialization stages a person
+// never sees as stages of their plan.
+describe("t190 validate-grid's summary counts the stages a plan runs after Initialization, and no others", () => {
+  const KEPT = ["gates", "shown", "perUnitStages", "off", "skipped_inputs", "depth"];
+  const SETTINGS = {
+    sensors: "on", learnings: "on", summary_confirmation: "off", plan_approval: "on", collaborators: "off", review_cap: "advisory",
+  };
+  function stock(scope: string, edits: Record<string, "EXECUTE" | "SKIP">): Record<string, string> {
+    const grids = require("../../dist/claude/.claude/tools/data/scope-grid.json") as Record<string, { stages: Record<string, string> }>;
+    return { ...grids[scope].stages, ...edits };
+  }
+  function printedSummary(name: string, proposal: Record<string, unknown>, route: string[]): Record<string, unknown> {
+    const path = join(tmp, name);
+    writeFileSync(path, JSON.stringify(proposal), "utf-8");
+    const r = runValidateGrid(path, route, { AIDLC_PROJECT_DIR: tmp });
+    expect(r.rc, r.out).toBe(0);
+    return (JSON.parse(r.out) as { summary: Record<string, unknown> }).summary;
+  }
+  const afterInitialization = (stages: Record<string, string>): number =>
+    loadGraph().filter((stage) => stage.phase !== "initialization" && stages[stage.slug] === "EXECUTE").length;
+
+  test("a custom plan for a new project and a plan re-shaped in flight each print one stage count, the one the plan line says", () => {
+    tmp = mkdtempSync(join(tmpdir(), "aidlc-t190-count-"));
+    const custom = stock("express", {
+      "reverse-engineering": "SKIP", "intent-capture": "EXECUTE", feasibility: "EXECUTE", "scope-definition": "EXECUTE",
+      "ci-pipeline": "EXECUTE", "incident-response": "EXECUTE", "performance-validation": "EXECUTE",
+    });
+    const reshaped = stock("feature", { "market-research": "SKIP", "team-formation": "SKIP" });
+    const runs: Array<[string, Record<string, string>, Record<string, unknown>]> = [
+      ["custom", custom, printedSummary("custom.json", { stages: custom, scopeSettings: SETTINGS, guardPolicy: "off", depth: "standard" }, ["--custom", "--project-type", "greenfield"])],
+      ["in flight", reshaped, printedSummary("in-flight.json", { stages: reshaped }, ["--strict"])],
+    ];
+    for (const [label, stages, summary] of runs) {
+      expect(summary.shown, label).toBe(afterInitialization(stages));
+      expect(summary.gates, label).toBe(afterInitialization(stages));
+      expect(Object.keys(summary).filter((key) => !KEPT.includes(key)), label).toEqual([]);
+    }
   });
 });

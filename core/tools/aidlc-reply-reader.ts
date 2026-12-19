@@ -43,6 +43,20 @@ export function recommendedChoices(labels: readonly string[]): string[] {
     .filter((choice) => choice !== "");
 }
 
+/**
+ * The choices a question's Options field (or the `--options` it was logged
+ * with, its `--option` choices joined in) lists, in order and trimmed. A list that starts with `|` separates
+ * its choices with `|`, so a choice may hold a comma ("|Refuse it, with a
+ * message|Save it as Untitled"); any other list is split on commas, as every
+ * list was written before, and a `|` inside it is part of its choice ("Use
+ * string | null"). Empty pieces are kept for the callers that number them; the
+ * one owner of the grammar.
+ */
+export function optionsList(text: string | null | undefined): string[] {
+  const value = (text ?? "").trimStart();
+  return (value.startsWith("|") ? value.slice(1).split("|") : value.split(",")).map((option) => option.trim());
+}
+
 const RECEIVED_REPLY_DISPLAY_LIMIT = 120;
 export function formatReceivedReply(text: string | undefined | null): string {
   const normalized = (text ?? "").trim().replace(/\s+/g, " ") || "(empty)";
@@ -95,6 +109,19 @@ export function exactOptionPick(
 // --- The questions the engine asks -------------------------------------------
 
 export const APPROVAL_GATE_CHOICES = ["Approve", "Request Changes"] as const;
+
+// A change request waits for the person's words when their one reply is a
+// question box's pick of Request Changes with nothing typed beside it (the
+// box's structure, read by boxPickOfRequestChanges in aidlc-state.ts) and the
+// agent gave no reason of its own: none, or one that is itself only the
+// choice, the label or its number, as the report's copy of the pick. The step
+// is then ASK_WHAT_CHANGES, and the turn ends there.
+export function changeWaitsForTheirWords(boxPickOnly: boolean, reason: string | null | undefined): boolean {
+  return boxPickOnly &&
+    (!reason?.trim() || exactOptionPick(reason, APPROVAL_GATE_CHOICES) === APPROVAL_GATE_CHOICES.indexOf("Request Changes"));
+}
+
+export const ASK_WHAT_CHANGES = 'Ask "What should change?", end the turn, and pass their answer.';
 
 // What a question that needs the person's own reply (a Unit or batch
 // checkpoint, the verification command, a Construction policy change) offers,

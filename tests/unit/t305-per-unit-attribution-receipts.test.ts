@@ -12,6 +12,8 @@
 // covers: function:sourceBaselineAuditFields
 // covers: function:sourceListingEntriesEqual
 // covers: audit:SWARM_SOURCE_MERGED
+// covers: function:withPlacesLinkedLate
+// covers: function:unitStartListings
 //
 // t305 - focused #662 substrate and guard-contract coverage. End-to-end receipt,
 // recovery, shielding, baselines, aggregate swarm authority, and multi-repo
@@ -24,11 +26,12 @@ import {
 } from "../harness/test-budget.ts";
 import { afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { appendAuditEntry } from "../../dist/claude/.claude/tools/aidlc-audit.ts";
+import { broughtFileNames, buildStartListing } from "../../dist/claude/.claude/tools/aidlc-brought-files.ts";
 import { quoteCommandArgument } from "../../dist/claude/.claude/tools/aidlc-runtime-paths.ts";
 import {
   boltName,
@@ -859,6 +862,80 @@ describe("t305 content-addressed source review evidence", () => {
     expect(readUnitSourceSnapshot(project, "code-generation", "alpha", unit)).toBeNull();
   });
 
+  // Two one-file listings whose sha256 share their first 12 hex digits, the
+  // address a snapshot is kept under (found by a birthday search).
+  const SAME_ADDRESS = ["00000000000000000000000000000000005f4ee4", "0000000000000000000000000000000000ca228a"]
+    .map((oid) => new Map([["\0app.ts", `100644 ${oid}`]]));
+
+  test("a start snapshot taken again over damage at its address puts its own bytes back; anything whole there stops", () => {
+    const { project, record } = fixture();
+    const [first, second] = SAME_ADDRESS;
+    const address = (listing: Map<string, string>) => sourceListingSha256(serializeSourceListing(listing)).slice(0, 12);
+    expect(address(first)).toBe(address(second));
+    const baseline = writeBaselineSourceSnapshot(project, "code-generation", first);
+    const path = join(record, ".aidlc-engine/source-review", "code-generation", `baseline-${address(first)}.tsv`);
+    const whole = readFileSync(path);
+    // Another listing at the same address is a clash: the first stays whole.
+    expect(() => writeBaselineSourceSnapshot(project, "code-generation", second)).toThrow(/address collision or corruption/);
+    expect(readFileSync(path).equals(whole)).toBe(true);
+    // Bytes no listing at this address has, a file that cannot be read, or an
+    // empty folder: none is anything a record names, so the snapshot goes back.
+    // Windows and root read a file whatever its mode, so it is unreadable only elsewhere.
+    const damages = [
+      () => writeFileSync(path, "workspace\nnot the listing it was\n"),
+      ...(process.platform !== "win32" && process.getuid?.() !== 0 ? [() => chmodSync(path, 0o000)] : []),
+      () => { rmSync(path); mkdirSync(path); },
+    ];
+    for (const damage of damages) {
+      damage();
+      expect(writeBaselineSourceSnapshot(project, "code-generation", first)).toBe(baseline);
+      expect(readFileSync(path).equals(whole)).toBe(true);
+      expect(readBaselineSourceSnapshot(project, "code-generation", baseline)).not.toBeNull();
+    }
+    // A folder holding anything stops, and is left exactly as it was, with
+    // nothing written beside it.
+    const snapshots = join(record, ".aidlc-engine/source-review", "code-generation");
+    const beside = () => readdirSync(snapshots).sort();
+    rmSync(path);
+    mkdirSync(path);
+    writeFileSync(join(path, "kept.txt"), "something of someone's\n");
+    const before = beside();
+    expect(() => writeBaselineSourceSnapshot(project, "code-generation", first)).toThrow();
+    expect(readdirSync(path)).toEqual(["kept.txt"]);
+    expect(readFileSync(join(path, "kept.txt"), "utf-8")).toBe("something of someone's\n");
+    expect(beside()).toEqual(before);
+    // An empty folder goes only where the snapshot can then be written: in a
+    // folder that cannot be written it stays, and the step stops as before.
+    if (process.platform !== "win32" && process.getuid?.() !== 0) {
+      rmSync(join(path, "kept.txt"));
+      chmodSync(snapshots, 0o555);
+      try {
+        expect(() => writeBaselineSourceSnapshot(project, "code-generation", first)).toThrow();
+        expect(lstatSync(path).isDirectory()).toBe(true);
+        expect(beside()).toEqual(before);
+      } finally {
+        chmodSync(snapshots, 0o755);
+      }
+      writeFileSync(join(path, "kept.txt"), "something of someone's\n");
+    }
+    // A link in its place: a record is never written through one.
+    if (process.platform !== "win32") {
+      rmSync(path, { recursive: true });
+      symlinkSync(join(record, "nowhere"), path);
+      expect(() => writeBaselineSourceSnapshot(project, "code-generation", first)).toThrow(/symlink/);
+      expect(lstatSync(path).isSymbolicLink()).toBe(true);
+    }
+    // A Unit's reviewed snapshot is not a start snapshot: tampered, it still stops.
+    manifest(record, "alpha", { stage: "code-generation", unit: "alpha", version: 1, writes: [{ path: "app.ts" }] });
+    const claims = readUnitSourceManifest(project, "code-generation", "alpha");
+    if (!claims.ok) throw new Error("manifest not read");
+    const unit = writeUnitSourceSnapshot(project, "code-generation", "alpha", first, claims, claims.rawBytesSha256);
+    const unitPath = join(record, ".aidlc-engine/source-review", "code-generation", `unit-alpha-${unit.slice(7, 19)}.tsv`);
+    writeFileSync(unitPath, "tampered\n");
+    expect(() => writeUnitSourceSnapshot(project, "code-generation", "alpha", first, claims, claims.rawBytesSha256))
+      .toThrow(/address collision or corruption/);
+  });
+
   test("manifest bytes are bound, covering direct-fs post-review tamper and deleted claims", () => {
     const { project, record } = fixture();
     const path = manifest(record, "alpha", { stage: "code-generation", unit: "alpha", version: 1, writes: [{ path: "app.ts" }] });
@@ -1098,8 +1175,10 @@ describe("t305 content-addressed source review evidence", () => {
 });
 
 
-function runtimeFixture(): { project: string; record: string } {
+// `seed` runs in the project before the stage's start listing is taken.
+function runtimeFixture(seed: (project: string) => void = () => {}): { project: string; record: string } {
   const { project, record } = fixture();
+  seed(project);
   let state = readFileSync(join(FIXTURES_DIR, "state-mid-ideation.md"), "utf-8");
   state = state
     .replace("- **Current Stage**: feasibility", "- **Current Stage**: code-generation\n- **Construction Iteration**: stage-major")
@@ -1295,7 +1374,7 @@ function swarmFixture(
     join(project, ".gitignore"),
     [
       "aidlc/active-space",
-      "aidlc/.aidlc-clone-id",
+      "aidlc/.aidlc-engine/clone-id",
       "aidlc/spaces/*/intents/active-intent",
       "aidlc/spaces/*/intents/*/runtime-graph.json",
       "aidlc/spaces/*/intents/*/.aidlc-*",
@@ -1730,6 +1809,154 @@ describe("t305 real receipt and guard flows", () => {
     expect(approve(other.project).out).toContain("no Unit's review covers");
   }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
 
+  // After a git pull, a teammate's commit is nobody's change in this work: the
+  // project is a clone whose branch tracks a branch of a team remote (a bare
+  // repository here), and a teammate pushes to it.
+  const teamFixture = (policy: "strict" | "relaxed" = "strict"): { project: string; record: string; pullMove: () => void } => {
+    let mate = "";
+    const made = runtimeFixture((project) => {
+      for (const [path, body] of Object.entries({ "README.md": "# shop\n", "web/app.js": "render();\n", "web/index.html": "<html></html>\n" })) {
+        mkdirSync(join(project, path, ".."), { recursive: true });
+        writeFileSync(join(project, path), body);
+      }
+      git(project, ["add", "-A"]); git(project, ["commit", "-qm", "the shop"]);
+      const remote = `${project}-origin.git`;
+      mate = `${project}-mate`;
+      dirs.push(remote, mate);
+      git(project, ["init", "-q", "--bare", remote]);
+      git(project, ["remote", "add", "origin", remote]);
+      git(project, ["push", "-q", "-u", "origin", "HEAD"]);
+      const branch = spawnSync("git", ["-C", project, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf-8" }).stdout.trim();
+      git(project, ["clone", "-q", "-b", branch, remote, mate]);
+      git(mate, ["config", "user.email", "mate@test"]); git(mate, ["config", "user.name", "mate"]);
+    });
+    if (policy === "relaxed") {
+      const state = join(made.record, "aidlc-state.md");
+      writeFileSync(state, readFileSync(state, "utf-8").replace("- **Change Control**: strict (from scope feature)", "- **Guard Policy**: relaxed (from scope feature)"));
+    }
+    const pullMove = (): void => {
+      git(mate, ["rm", "-q", "-r", "--", "web"]);
+      writeFileSync(join(mate, "README.md"), "# shop\n\nThe web page now lives in its own repository.\n");
+      git(mate, ["commit", "-qam", "move web out"]); git(mate, ["push", "-q"]);
+      git(made.project, ["pull", "-q", "--no-rebase"]);
+    };
+    return { ...made, pullMove };
+  };
+
+  test("strict: a teammate's commit pulled before or after the Units' reviews is no change of theirs, and Code Generation completes", () => {
+    for (const when of ["before", "after"] as const) {
+      const { project, record, pullMove } = teamFixture();
+      if (when === "before") pullMove();
+      review(project, record, "alpha", [{ path: "app.ts" }]); review(project, record, "beta", []);
+      if (when === "after") pullMove();
+      const approved = approve(project);
+      expect(approved.out, when).not.toContain("no Unit's review covers");
+      expect(approved.rc, `${when}: ${approved.out}`).toBe(0);
+    }
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
+  test("after a git pull, the build's own file no Unit claims is still the one named: refused under strict, kept and said under relaxed", () => {
+    const strict = teamFixture();
+    strict.pullMove();
+    writeFileSync(join(strict.project, "extra.ts"), "export const extra = 1;\n");
+    review(strict.project, strict.record, "alpha", [{ path: "app.ts" }]); review(strict.project, strict.record, "beta", []);
+    const refused = approve(strict.project);
+    expect(refused.rc).toBe(1);
+    expect(refused.out).toContain("1 change made during Code Generation that no Unit's review covers (extra.ts)");
+    const relaxed = teamFixture("relaxed");
+    relaxed.pullMove();
+    writeFileSync(join(relaxed.project, "extra.ts"), "export const extra = 1;\n");
+    review(relaxed.project, relaxed.record, "alpha", [{ path: "app.ts" }]); review(relaxed.project, relaxed.record, "beta", []);
+    const kept = approve(relaxed.project);
+    expect(kept.rc, kept.out).toBe(0);
+    expect(kept.out).toContain("These files changed outside any unit's work in Code Generation: extra.ts. Kept them.");
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
+  // The shop keeps web as a submodule with its own team remote; a teammate moves it on, and the person pulls and
+  // updates it.
+  const submoduleFixture = (policy: "strict" | "relaxed" = "strict"): { project: string; record: string; pullMove: () => void } => {
+    let mate = "";
+    const made = runtimeFixture((project) => {
+      const web = `${project}-web`;
+      dirs.push(web, `${web}.git`);
+      mkdirSync(web, { recursive: true });
+      writeFileSync(join(web, "app.js"), "render();\n"); writeFileSync(join(web, "index.html"), "<html></html>\n");
+      git(web, ["init", "-q"]); git(web, ["config", "user.email", "t@test"]); git(web, ["config", "user.name", "t"]);
+      git(web, ["add", "-A"]); git(web, ["commit", "-qm", "the web page"]);
+      git(web, ["init", "-q", "--bare", `${web}.git`]); git(web, ["remote", "add", "origin", `${web}.git`]); git(web, ["push", "-q", "-u", "origin", "HEAD"]);
+      git(project, ["-c", "protocol.file.allow=always", "submodule", "add", "-q", `${web}.git`.replaceAll("\\", "/"), "web"]);
+      git(project, ["commit", "-qm", "the web page as a submodule"]);
+      const remote = `${project}-origin.git`;
+      mate = `${project}-mate`;
+      dirs.push(remote, mate);
+      git(project, ["init", "-q", "--bare", remote]);
+      git(project, ["remote", "add", "origin", remote]);
+      git(project, ["push", "-q", "-u", "origin", "HEAD"]);
+      const branch = spawnSync("git", ["-C", project, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf-8" }).stdout.trim();
+      git(project, ["clone", "-q", "-b", branch, remote, mate]);
+      git(mate, ["-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init"]);
+      for (const dir of [mate, join(mate, "web")]) { git(dir, ["config", "user.email", "mate@test"]); git(dir, ["config", "user.name", "mate"]); }
+    });
+    if (policy === "relaxed") {
+      const state = join(made.record, "aidlc-state.md");
+      writeFileSync(state, readFileSync(state, "utf-8").replace("- **Change Control**: strict (from scope feature)", "- **Guard Policy**: relaxed (from scope feature)"));
+    }
+    const pullMove = (): void => {
+      const web = join(mate, "web");
+      writeFileSync(join(web, "app.js"), "render(wishlist);\n");
+      git(web, ["commit", "-qam", "the wishlist"]);
+      const branch = spawnSync("git", ["-C", web, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { encoding: "utf-8" }).stdout.trim().replace(/^origin\//, "");
+      git(web, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
+      git(mate, ["add", "--", "web"]); git(mate, ["commit", "-qm", "web moved on"]); git(mate, ["push", "-q"]);
+      git(made.project, ["pull", "-q", "--no-rebase"]);
+      git(made.project, ["-c", "protocol.file.allow=always", "submodule", "update", "-q"]);
+    };
+    return { ...made, pullMove };
+  };
+
+  test("a teammate's move of the web submodule, pulled and updated, is no change of the Units': Code Generation completes under relaxed and strict with nothing said", () => {
+    for (const policy of ["relaxed", "strict"] as const) {
+      const { project, record, pullMove } = submoduleFixture(policy);
+      pullMove();
+      review(project, record, "alpha", [{ path: "app.ts" }]); review(project, record, "beta", []);
+      const approved = approve(project);
+      expect(approved.out, policy).not.toContain("no Unit's review covers");
+      expect(approved.out, policy).not.toContain("changed outside any unit's work");
+      expect(approved.rc, `${policy}: ${approved.out}`).toBe(0);
+    }
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
+  test("beside a teammate's move of the web submodule, the build's own file inside it is named: refused under strict, kept and said under relaxed", () => {
+    const strict = submoduleFixture();
+    strict.pullMove();
+    writeFileSync(join(strict.project, "web", "extra.js"), "export const extra = 1;\n");
+    review(strict.project, strict.record, "alpha", [{ path: "app.ts" }]); review(strict.project, strict.record, "beta", []);
+    const refused = approve(strict.project);
+    expect(refused.rc).toBe(1);
+    expect(refused.out).toContain("1 change made during Code Generation that no Unit's review covers (web/extra.js)");
+    const relaxed = submoduleFixture("relaxed");
+    relaxed.pullMove();
+    writeFileSync(join(relaxed.project, "web", "extra.js"), "export const extra = 1;\n");
+    review(relaxed.project, relaxed.record, "alpha", [{ path: "app.ts" }]); review(relaxed.project, relaxed.record, "beta", []);
+    const kept = approve(relaxed.project);
+    expect(kept.rc, kept.out).toBe(0);
+    expect(kept.out).toContain("These files changed outside any unit's work in Code Generation: web/extra.js. Kept them.");
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
+  test("a remote branch git cannot read: the pulled files are counted as before, and the close refuses in its own words", () => {
+    const { project, record, pullMove } = teamFixture();
+    pullMove();
+    const branch = spawnSync("git", ["-C", project, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf-8" }).stdout.trim();
+    writeFileSync(join(project, ".git", "refs", "remotes", "origin", branch), `${"1".repeat(40)}\n`);
+    review(project, record, "alpha", [{ path: "app.ts" }]); review(project, record, "beta", []);
+    const refused = approve(project);
+    expect(refused.rc).toBe(1);
+    const said = JSON.parse(refused.out.trim().split("\n").at(-1) ?? "{}") as { error?: string };
+    expect(said.error, refused.out).toContain(
+      "3 changes made during Code Generation that no Unit's review covers (README.md, web/app.js, web/index.html)",
+    );
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
   test("a setting recorded during the stage is not unclaimed source", () => {
     const { project, record } = runtimeFixture();
     review(project, record, "alpha", [{ path: "app.ts" }]); review(project, record, "beta", []);
@@ -1756,6 +1983,79 @@ describe("t305 real receipt and guard flows", () => {
     mkdirSync(join(nested.project, "pkg"), { recursive: true });
     writeFileSync(join(nested.project, "pkg", "aidlc.settings.json"), "{}\n");
     expect(workspaceSourceState(nested.project)?.fingerprint).not.toBe(nestedBefore);
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
+  test("a repo linked after the work started is read from the Units' own starts: its files are no change, an unclaimed edit in it still refuses", () => {
+    const linked = (): { project: string; record: string; repo: string; take: (unit: string) => void } => {
+      const made = runtimeFixture();
+      const repo = `${made.project}-orders`;
+      dirs.push(repo);
+      mkdirSync(repo);
+      writeFileSync(join(repo, "orders.ts"), "export const orders = 1;\n");
+      writeFileSync(join(repo, "refunds.ts"), "export const refunds = 1;\n");
+      symlinkSync(repo, join(made.project, "orders"));
+      const take = (unit: string): void => {
+        broughtFileNames(made.project, readFileSync(join(made.record, "aidlc-state.md"), "utf-8"), false, unit);
+        expect(buildStartListing(made.project, unit)?.since).toBe("unit");
+      };
+      return { ...made, repo, take };
+    };
+
+    const clean = linked();
+    clean.take("alpha"); clean.take("beta");
+    review(clean.project, clean.record, "alpha", [{ path: "app.ts" }]); review(clean.project, clean.record, "beta", []);
+    const approved = approve(clean.project);
+    expect(approved.out).not.toContain("no Unit's review covers");
+    expect(approved.rc, approved.out).toBe(0);
+
+    const edited = linked();
+    edited.take("alpha"); edited.take("beta");
+    writeFileSync(join(edited.repo, "orders.ts"), "export const orders = 2;\n");
+    review(edited.project, edited.record, "alpha", [{ path: "app.ts" }]); review(edited.project, edited.record, "beta", []);
+    expect(approve(edited.project).out).toContain("1 change made during Code Generation that no Unit's review covers (orders@target/orders.ts)");
+
+    const between = linked();
+    between.take("alpha");
+    writeFileSync(join(between.repo, "refunds.ts"), "export const refunds = 2;\n");
+    between.take("beta");
+    review(between.project, between.record, "alpha", [{ path: "app.ts" }]); review(between.project, between.record, "beta", []);
+    expect(approve(between.project).out).toContain("1 change made during Code Generation that no Unit's review covers (orders@target/refunds.ts)");
+
+    const unlinked = linked();
+    unlinked.take("alpha"); unlinked.take("beta");
+    rmSync(join(unlinked.project, "orders"));
+    review(unlinked.project, unlinked.record, "alpha", [{ path: "app.ts" }]); review(unlinked.project, unlinked.record, "beta", []);
+    expect(approve(unlinked.project).rc).toBe(0);
+
+    const midway = linked();
+    rmSync(join(midway.project, "orders"));
+    midway.take("alpha");
+    symlinkSync(midway.repo, join(midway.project, "orders"));
+    midway.take("beta");
+    review(midway.project, midway.record, "alpha", [{ path: "app.ts" }]); review(midway.project, midway.record, "beta", []);
+    expect(approve(midway.project).out).toContain("no Unit's review covers (orders, orders@target/orders.ts, orders@target/refunds.ts)");
+
+    const untaken = linked();
+    review(untaken.project, untaken.record, "alpha", [{ path: "app.ts" }]); review(untaken.project, untaken.record, "beta", []);
+    expect(approve(untaken.project).out).toContain("no Unit's review covers (orders, orders@target/orders.ts, orders@target/refunds.ts)");
+  }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
+
+  test("an edit in a repo linked after the work started, made before the first Unit's Code Generation began, is in every Unit's start: the close names nothing", () => {
+    const { project, record } = runtimeFixture();
+    const repo = `${project}-orders`;
+    dirs.push(repo);
+    mkdirSync(repo);
+    writeFileSync(join(repo, "orders.ts"), "export const orders = 1;\n");
+    symlinkSync(repo, join(project, "orders"), process.platform === "win32" ? "junction" : "dir");
+    writeFileSync(join(repo, "orders.ts"), "export const orders = 2;\n");
+    for (const unit of ["alpha", "beta"]) {
+      broughtFileNames(project, readFileSync(join(record, "aidlc-state.md"), "utf-8"), false, unit);
+      expect(buildStartListing(project, unit)?.since).toBe("unit");
+    }
+    review(project, record, "alpha", [{ path: "app.ts" }]); review(project, record, "beta", []);
+    const approved = approve(project);
+    expect(approved.out).not.toContain("no Unit's review covers");
+    expect(approved.rc, approved.out).toBe(0);
   }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
 
   test("rejection never launders an unclaimed path into the next attempt baseline", () => {
@@ -1787,9 +2087,9 @@ describe("t305 real receipt and guard flows", () => {
     const syntheticSecond=Math.floor(Date.now()/1000); while(Math.floor(Date.now()/1000)===syntheticSecond){}
     review(late.project,late.record,"alpha",[{path:"app.ts"}]); review(late.project,late.record,"beta",[]); const lateState=readFileSync(state,"utf-8"); const lateReceipts=freshReviewReceipts(late.project,lateState,{slug:"code-generation",phase:"construction",for_each:"unit-of-work",reviewer:REVIEWER,review_artifact:"code-generation-plan",reviewer_max_iterations:2,workspace_requires:true,produces:["code-generation-plan","unit-test-instructions","code-summary","traceability"]}); expect(lateReceipts.sourceBaseline.state).toBe("ready"); if (lateReceipts.sourceBaseline.state === "ready") expect(lateReceipts.sourceBaseline.listing.has("\0late.ts")).toBe(false); expect(approve(late.project).out).toContain("late.ts");
     const destroyed=runtimeFixture(); review(destroyed.project,destroyed.record,"alpha",[{path:"app.ts"}]); review(destroyed.project,destroyed.record,"beta",[]);
-    const audit=readAllAuditShards(destroyed.project); const hash=/\*\*Source Baseline\*\*: sha256:([0-9a-f]{64})/.exec(audit)![1]; rmSync(join(destroyed.record,".aidlc-engine/source-review","code-generation",`baseline-${hash.slice(0,12)}.tsv`)); const carried=approve(destroyed.project); expect(carried.rc,carried.out).toBe(0); expect(carried.out).toContain("I could not check Code Generation for files changed outside the units on this machine; carrying on.");
+    const audit=readAllAuditShards(destroyed.project); const hash=/\*\*Source Baseline\*\*: sha256:([0-9a-f]{64})/.exec(audit)![1]; rmSync(join(destroyed.record,".aidlc-engine/source-review","code-generation",`baseline-${hash.slice(0,12)}.tsv`)); const carried=approve(destroyed.project); expect(carried.rc,carried.out).toBe(0); expect(carried.out).toContain("I couldn't check whether anything else in your project changed during Code Generation, so I carried on without that check.");
     const changed=runtimeFixture(); review(changed.project,changed.record,"alpha",[{path:"app.ts"}]); review(changed.project,changed.record,"beta",[]);
-    const changedHash=/\*\*Source Baseline\*\*: sha256:([0-9a-f]{64})/.exec(readAllAuditShards(changed.project))![1]; writeFileSync(join(changed.record,".aidlc-engine/source-review","code-generation",`baseline-${changedHash.slice(0,12)}.tsv`),"workspace\nnot the listing it was\n"); const held=approve(changed.project); expect(held.rc).toBe(1); expect(held.out).toContain("the record of what this stage started from is missing");
+    const changedHash=/\*\*Source Baseline\*\*: sha256:([0-9a-f]{64})/.exec(readAllAuditShards(changed.project))![1]; writeFileSync(join(changed.record,".aidlc-engine/source-review","code-generation",`baseline-${changedHash.slice(0,12)}.tsv`),"workspace\nnot the listing it was\n"); const held=approve(changed.project); expect(held.rc).toBe(1); expect(held.out).toContain("because I have no usable snapshot of your project from before Code Generation started");
   }, NATIVE_MULTI_WORKTREE_CASE_TIMEOUT_MS);
 
   test("7 manifest tamper and 8 claimed deletion make only the owning unit stale", () => {
@@ -1841,7 +2141,7 @@ describe("t305 real receipt and guard flows", () => {
     const refused = approve(modern.project);
     expect(refused.rc).toBe(1);
     expect(refused.out).toContain(
-      "the record of what this stage started from is missing or does not match",
+      "because I have no usable snapshot of your project from before Code Generation started",
     );
 
     const legacy = runtimeFixture();
